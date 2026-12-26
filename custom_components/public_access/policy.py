@@ -577,6 +577,48 @@ class FrigateAccess:
         return best
 
 
+# Channel Niner's subscriptions, and the card each belongs to.
+NINER_CARDS: dict[str, str] = {
+    "channel_niner/subscribe": "custom:channel-niner-card",
+    "channel_niner/subscribe_ships": "custom:channel-niner-ships-card",
+}
+# What its card needs of what Home Assistant sends. Not among them: "center"
+# (the home, exactly) and "headline", "details", "low", "route" (a summary
+# worded from the home: a distance and a direction give it away too).
+_NINER_KEYS = ("ok", "stamp", "range", "near", "metric", "at_rest", "credits", "calm")
+
+# adsb.fi adds "dst" and "dir": distance and direction from the place asked about.
+_FROM_HOME = frozenset({"miles", "bearing", "dst", "dir"})
+
+
+def _place(value: Any) -> tuple[float, float] | None:
+    """``[latitude, longitude]`` as written in a card, if that is what it is."""
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return None
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in value):
+        return None
+    lat, lon = value
+    return (float(lat), float(lon)) if abs(lat) <= 90 and abs(lon) <= 180 else None
+
+
+def niner_centers(node: Any) -> dict[str, tuple[float, float] | None]:
+    """The Channel Niner cards in the published views, by card type, each with
+    the ``center`` the owner wrote in it. With several of a type the first one
+    that has a center decides."""
+    found: dict[str, tuple[float, float] | None] = {}
+    stack = [node]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, dict):
+            kind = value.get("type")
+            if isinstance(kind, str) and kind in NINER_CARDS.values():
+                found[kind] = found.get(kind) or _place(value.get("center"))
+            stack.extend(reversed(list(value.values())))
+        elif isinstance(value, list):
+            stack.extend(reversed(value))
+    return found
+
+
 @dataclass
 class Access:
     """Everything one published dashboard lets a visitor read."""
@@ -599,11 +641,46 @@ class Access:
     # Does the link show the energy settings: the Energy dashboard, or an
     # energy card on a published view? If not they are not a visitor's.
     energy: bool = False
+    # Channel Niner cards on the published views, and the middle of each map.
+    niner: dict[str, tuple[float, float] | None] = field(default_factory=dict)
     # The written texts with entity tokens, as patterns; made on first use.
     _token_patterns: list[Any] | None = field(default=None, repr=False, compare=False)
 
     def entity_allowed(self, entity_id: Any) -> bool:
         return isinstance(entity_id, str) and entity_id in self.entities
+
+    # -- Channel Niner --------------------------------------------------------
+
+    def niner_problem(self, kind: str) -> str:
+        """Why a visitor may not follow this Channel Niner map, or nothing.
+
+        Its positions arrive with the home as the middle. Unless the owner lets
+        visitors have the home's coordinates, the card has to name another."""
+        card = NINER_CARDS.get(kind)
+        if card not in self.niner:
+            return "no such card on a published view"
+        if self.hide_location and self.niner[card] is None:
+            return "the card has no center of its own, and the home's stays private"
+        return ""
+
+    def niner_event(self, kind: str, event: Any) -> dict[str, Any] | None:
+        """One download as a visitor gets it, held to what is published now."""
+        if self.niner_problem(kind) or not isinstance(event, dict):
+            return None
+        center = self.niner[NINER_CARDS[kind]]
+        if center is None:
+            return event
+        seen = {key: event[key] for key in _NINER_KEYS if key in event}
+        seen["center"] = list(center)
+        for key in ("aircraft", "ships"):
+            if isinstance(event.get(key), list):
+                # Distance and direction are from the home; from the positions
+                # the card works them out again for its own middle.
+                seen[key] = [
+                    {k: v for k, v in item.items() if k not in _FROM_HOME}
+                    for item in event[key] if isinstance(item, dict)
+                ]
+        return seen
 
     # -- templates ------------------------------------------------------------
 

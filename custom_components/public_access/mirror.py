@@ -43,6 +43,7 @@ from homeassistant.helpers.storage import Store
 from .policy import (
     CHECKED_TEMPLATE_SECONDS,
     MAX_SIGN_SECONDS,
+    NINER_CARDS,
     Access,
     listen_only_sdp,
     local_path,
@@ -171,6 +172,11 @@ ALLOWED_TYPES: frozenset[str] = frozenset(
         "frigate/recordings/get",
         "frigate/recordings/summary",
         "frigate/ptz/info",
+        # Channel Niner's live aircraft and ships: only for a card on a
+        # published view, and never with where the home is (see
+        # policy.Access.niner_event).
+        "channel_niner/subscribe",
+        "channel_niner/subscribe_ships",
         "sensor/numeric_device_classes",
         "manifest/list",
         "manifest/get",
@@ -243,6 +249,8 @@ EVENT_SOURCES: frozenset[str] = frozenset(
         "logbook/event_stream",
         "weather/subscribe_forecast",
         "calendar/event/subscribe",
+        "channel_niner/subscribe",
+        "channel_niner/subscribe_ships",
         "camera/webrtc/offer",
         "frigate/events/subscribe",
         "frigate/reviews/subscribe",
@@ -565,6 +573,12 @@ class MirrorSession:
         elif message.get("type") == "event" and kind in FRIGATE_PUSH_TYPES:
             checked = self._access.frigate_event(message.get("event"))
             if checked is None:
+                return None
+            message["event"] = checked
+        elif message.get("type") == "event" and kind in NINER_CARDS:
+            checked = self._access.niner_event(kind, message.get("event"))
+            if checked is None:
+                self._end_subscription(msg_id)
                 return None
             message["event"] = checked
         elif message.get("type") == "event" and kind == "logbook/event_stream":
@@ -901,6 +915,12 @@ class MirrorSession:
                 self._refuse(msg_id, kind, "(entity not on a published view)")
                 return
             self._subjects[msg_id] = msg["entity_id"]
+        elif kind in NINER_CARDS:
+            why = self._access.niner_problem(kind)
+            if why:
+                self._note(f"Channel Niner map not shown to a visitor: {why}.")
+                self._refuse(msg_id, kind, f"({why})")
+                return
         elif kind == "config/entity_registry/get":
             if not self._entity_allowed(msg.get("entity_id")):
                 self._refuse(msg_id, kind, "(entity not on a published view)")

@@ -45,6 +45,7 @@ from .policy import (
     MediaMemory,
     foundries_used,
     frigate_cameras_in,
+    niner_centers,
 )
 from .sanitize import (
     ALL_VIEWS,
@@ -357,6 +358,7 @@ class PublicDashboardCoordinator:
         candidates: set[str] = set()
         strings: set[str] = set()
         conditions: set[str] = set()
+        niner: dict[str, tuple[float, float] | None] = {}
         plains: list[dict[str, Any]] = []
         anything = False
         for panel in self.panels:
@@ -381,6 +383,8 @@ class PublicDashboardCoordinator:
             # frontend holds it, with the dashboard's address replaced.
             strings |= collect_strings(plain) | collect_strings(sent)
             conditions |= collect_conditions(plain) | collect_conditions(sent)
+            for card, center in niner_centers(plain).items():
+                niner[card] = niner.get(card) or center
         energy_panel = any(p.kind == "energy" for p in self.panels)
         if not anything and not energy_panel and not any(p.kind == "frigate" for p in self.panels):
             self._said = ()
@@ -423,6 +427,7 @@ class PublicDashboardCoordinator:
         self._said = (
             *said, frozenset(strings), frozenset(conditions), frozenset(energy), shows_energy,
             tuple((p.path, p.kind, p.dashboard, p.views, p.support) for p in self.panels),
+            tuple(sorted(niner.items())),
         )
         return Access(
             energy=shows_energy,
@@ -436,6 +441,7 @@ class PublicDashboardCoordinator:
             media=self._listed_media,
             hide_location=bool(self.options.get(CONF_HIDE_LOCATION, True)),
             conditions=conditions,
+            niner=niner,
         )
 
     async def _async_auto_entities(self, configs: list[dict[str, Any]]) -> set[str]:

@@ -880,3 +880,66 @@ def test_the_owners_template_with_its_tokens_filled_in_is_rendered_under_watch()
 def test_anything_but_published_entities_in_the_tokens_places_is_not_that(change):
     session, wire = _ask(_tokened(), type="render_template", template=change(TOKENED))
     assert _refused(wire) and not session._watched
+
+
+# -- Channel Niner ----------------------------------------------------------------
+
+LANDMARK, HOME = (40.6892, -74.0445), [10.123456, 20.654321]
+NINER_EVENT = {
+    "ok": True, "stamp": 1, "center": HOME, "range": 10, "near": 5, "metric": False,
+    "headline": "One flight nearby", "details": "N1 is 1.2 mi away, heading north.", "low": False, "route": "A to B",
+    "aircraft": [{"hex": "a1", "lat": 40.7, "lon": -74.1, "dst": 1.2, "dir": 40}],
+    "ships": [{"id": "1", "lat": 40.7, "lon": -74.2, "miles": 9.6, "bearing": 200}],
+    "something_new": HOME,
+}
+
+
+def _niner(center, hide=True, card="custom:channel-niner-card"):
+    from custom_components.public_access.policy import niner_centers
+
+    access = _access()
+    config = {"views": [{"sections": [{"cards": [{"type": "custom:stack-in-card", "cards": [
+        {"type": card, **({"center": center} if center is not None else {})}]}]}]}]}
+    access.niner, access.hide_location = niner_centers(config), hide
+    return access
+
+
+@pytest.mark.parametrize("kind", ["channel_niner/subscribe", "channel_niner/subscribe_ships"])
+def test_channel_niner_is_refused_without_its_card(kind):
+    assert _refused(_ask(type=kind)[1])
+
+
+@pytest.mark.parametrize("center", [None, "home", [1], [91, 0], [0, 181], ["1", 2], [True, 2]])
+def test_channel_niner_is_refused_when_only_the_home_could_be_the_middle(center):
+    assert _refused(_ask(_niner(center), type="channel_niner/subscribe")[1])
+
+
+def test_channel_niner_is_sent_without_where_the_home_is():
+    session, wire = _ask(_niner(list(LANDMARK)), type="channel_niner/subscribe")
+    assert wire.forwarded
+    sent = session._filter_outbound({"id": 7, "type": "event", "event": json.loads(json.dumps(NINER_EVENT))})
+    event = sent["event"]
+    assert event["center"] == list(LANDMARK)
+    assert event["aircraft"] == [{"hex": "a1", "lat": 40.7, "lon": -74.1}]
+    assert event["ships"] == [{"id": "1", "lat": 40.7, "lon": -74.2}]
+    assert not {"headline", "details", "low", "route", "something_new"} & set(event)
+    assert str(HOME[0]) not in json.dumps(sent)
+
+
+def test_one_channel_niner_card_does_not_open_the_other():
+    assert _refused(_ask(_niner(list(LANDMARK)), type="channel_niner/subscribe_ships")[1])
+
+
+def test_channel_niner_stops_when_its_card_is_no_longer_published():
+    access = _niner(list(LANDMARK))
+    session, _ = _ask(access, type="channel_niner/subscribe")
+    ended = []
+    session._end_subscription = ended.append
+    access.niner = {}
+    assert session._filter_outbound({"id": 7, "type": "event", "event": dict(NINER_EVENT)}) is None
+    assert ended == [7]
+
+
+@pytest.mark.parametrize("kind", ["channel_niner/photo", "channel_niner/ship_photo", "channel_niner/route"])
+def test_channel_niner_looks_nothing_up_for_visitors(kind):
+    assert _refused(_ask(_niner(list(LANDMARK)), type=kind)[1])
