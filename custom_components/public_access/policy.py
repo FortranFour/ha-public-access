@@ -582,6 +582,13 @@ NINER_CARDS: dict[str, str] = {
     "channel_niner/subscribe": "custom:channel-niner-card",
     "channel_niner/subscribe_ships": "custom:channel-niner-ships-card",
 }
+# What its cards look up when something is tapped, and the subscription that
+# shows it.
+NINER_LOOKUPS: dict[str, str] = {
+    "channel_niner/photo": "channel_niner/subscribe",
+    "channel_niner/route": "channel_niner/subscribe",
+    "channel_niner/ship_photo": "channel_niner/subscribe_ships",
+}
 # What its card needs of what Home Assistant sends. Not among them: "center"
 # (the home, exactly) and "headline", "details", "low", "route" (a summary
 # worded from the home: a distance and a direction give it away too).
@@ -599,6 +606,40 @@ def _place(value: Any) -> tuple[float, float] | None:
         return None
     lat, lon = value
     return (float(lat), float(lon)) if abs(lat) <= 90 and abs(lon) <= 180 else None
+
+
+def _text(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def niner_items(event: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+    """The aircraft, their flights and the ships in what a visitor is sent, by
+    what a lookup names them with."""
+    found: dict[tuple[str, str], dict[str, Any]] = {}
+    for craft in event.get("aircraft") or []:
+        if isinstance(craft, dict):
+            found["hex", _text(craft.get("hex")).lower()] = craft
+            found["callsign", _text(craft.get("flight")).upper()] = craft
+    for ship in event.get("ships") or []:
+        if isinstance(ship, dict):
+            found["ship", _text(ship.get("id"))] = ship
+    return {key: item for key, item in found.items() if key[1]}
+
+
+def niner_lookup(
+    kind: str, msg: dict[str, Any], sent: dict[tuple[str, str], dict[str, Any]]
+) -> dict[str, str] | None:
+    """The request to pass on, filled in from what was sent to this visitor."""
+    if kind == "channel_niner/photo":
+        code = _text(msg.get("hex")).lower()
+        if (craft := sent.get(("hex", code))) is None:
+            return None
+        return {"hex": code[:8], "registration": _text(craft.get("r"))[:16], "model": _text(craft.get("t"))[:8]}
+    if kind == "channel_niner/route":
+        flight = _text(msg.get("callsign")).upper()
+        return {"callsign": flight[:12]} if ("callsign", flight) in sent else None
+    ship = _text(msg.get("ship"))
+    return {"ship": ship[:12]} if ("ship", ship) in sent else None
 
 
 def niner_centers(node: Any) -> dict[str, tuple[float, float] | None]:

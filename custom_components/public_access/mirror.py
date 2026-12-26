@@ -31,6 +31,8 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+from collections import deque
 from typing import Any, Callable
 
 from aiohttp import WSMsgType, web
@@ -44,9 +46,12 @@ from .policy import (
     CHECKED_TEMPLATE_SECONDS,
     MAX_SIGN_SECONDS,
     NINER_CARDS,
+    NINER_LOOKUPS,
     Access,
     listen_only_sdp,
     local_path,
+    niner_items,
+    niner_lookup,
 )
 from .sanitize import Panel, pin_default_panel, public_core_config, public_devices
 
@@ -66,6 +71,12 @@ MAX_CONNECTIONS = MAX_PUBLIC_SESSIONS
 # Conditions one page may have Home Assistant watch at a time. A large
 # dashboard has a few dozen; some are re-evaluated every second.
 MAX_CONDITIONS = 500
+# Channel Niner photographs and routes looked up for visitors, all together, and
+# in how long; and how many aircraft and ships are remembered per visitor.
+MAX_NINER_LOOKUPS = 120
+NINER_LOOKUP_SECONDS = 600
+MAX_NINER_SENT = 2000
+_LOOKUPS: deque[float] = deque()
 
 # What the frontend needs to draw a dashboard and nothing more. Every type not
 # listed is refused. Types marked "filtered" are rewritten so the visitor only
@@ -177,6 +188,11 @@ ALLOWED_TYPES: frozenset[str] = frozenset(
         # policy.Access.niner_event).
         "channel_niner/subscribe",
         "channel_niner/subscribe_ships",
+        # Its lookups when a visitor taps something: only for an aircraft or a
+        # ship this visitor was sent, and only so many (see _niner_lookup).
+        "channel_niner/photo",
+        "channel_niner/ship_photo",
+        "channel_niner/route",
         "sensor/numeric_device_classes",
         "manifest/list",
         "manifest/get",
@@ -411,6 +427,8 @@ class MirrorSession:
         # render_template subscriptions whose results are checked before
         # they are passed on, with their text for the owner's diagnostics.
         self._watched: dict[int, str] = {}
+        # The aircraft and ships this visitor was sent, the latest last.
+        self._niner_sent: dict[tuple[str, str], dict[str, Any]] = {}
         # subscribe_condition subscriptions that are open.
         self._conditions: set[int] = set()
         # The frontend glue, called only after this class's own filters.
@@ -581,6 +599,9 @@ class MirrorSession:
                 self._end_subscription(msg_id)
                 return None
             message["event"] = checked
+            self._niner_sent.update(niner_items(checked))
+            while len(self._niner_sent) > MAX_NINER_SENT:
+                del self._niner_sent[next(iter(self._niner_sent))]
         elif message.get("type") == "event" and kind == "logbook/event_stream":
             event = message.get("event")
             if isinstance(event, dict) and isinstance(event.get("events"), list):
@@ -690,6 +711,26 @@ class MirrorSession:
                 unsubscribe()
             except Exception:  # noqa: BLE001 - ending it must not end the visit
                 _LOGGER.debug("Could not end subscription %s", msg_id, exc_info=True)
+
+    def _niner_lookup(self, kind: str, msg: dict[str, Any]) -> dict[str, str] | None:
+        """What a Channel Niner photograph or route is looked up by, or None.
+
+        Every lookup makes this home ask a public service. So it has to be
+        about something this visitor was sent, with what was sent about it
+        rather than what the visitor's page says, and all visitors together
+        get only so many."""
+        if self._access.niner_problem(NINER_LOOKUPS[kind]):
+            return None
+        wanted = niner_lookup(kind, msg, self._niner_sent)
+        if wanted is None:
+            return None
+        now = time.monotonic()
+        while _LOOKUPS and now - _LOOKUPS[0] > NINER_LOOKUP_SECONDS:
+            _LOOKUPS.popleft()
+        if len(_LOOKUPS) >= MAX_NINER_LOOKUPS:
+            return None
+        _LOOKUPS.append(now)
+        return wanted
 
     def _entity_allowed(self, entity_id: Any) -> bool:
         if self._entities is None:
@@ -921,6 +962,12 @@ class MirrorSession:
                 self._note(f"Channel Niner map not shown to a visitor: {why}.")
                 self._refuse(msg_id, kind, f"({why})")
                 return
+        elif kind in NINER_LOOKUPS:
+            lookup = self._niner_lookup(kind, msg)
+            if lookup is None:
+                self._refuse(msg_id, kind, "(nothing this visitor was shown, or too many lookups)")
+                return
+            msg = {"id": msg_id, "type": kind, **lookup}
         elif kind == "config/entity_registry/get":
             if not self._entity_allowed(msg.get("entity_id")):
                 self._refuse(msg_id, kind, "(entity not on a published view)")

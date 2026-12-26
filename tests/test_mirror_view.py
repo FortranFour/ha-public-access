@@ -128,6 +128,7 @@ def _session(access):
     session._publish = _coordinator(views=["overview"]).publish
     session._types, session._watched, session.notes = {}, {}, []
     session._conditions = set()
+    session._niner_sent = {}
     session._asked = {}
     session._note = session.notes.append
     session.refused, session.page_errors = [], []
@@ -940,6 +941,62 @@ def test_channel_niner_stops_when_its_card_is_no_longer_published():
     assert ended == [7]
 
 
+def _tapped(asks, center=LANDMARK, both=True):
+    """Follow both maps, get one download of each, then tap."""
+    access = _niner(list(center))
+    if both:
+        access.niner["custom:channel-niner-ships-card"] = tuple(center)
+    session, wire = _ask(access, type="channel_niner/subscribe")
+    event = {"ok": True, "center": HOME,
+             "aircraft": [{"hex": "a1b2c3", "flight": "UAL12 ", "r": "N12", "t": "B738"}]}
+    session._filter_outbound({"id": 7, "type": "event", "event": event})
+    session.handle({"id": 8, "type": "channel_niner/subscribe_ships"})
+    session._filter_outbound({"id": 8, "type": "event", "event": {"ok": True, "center": HOME, "ships": [{"id": "367"}]}})
+    wire.forwarded.clear(), wire.answers.clear()
+    for n, ask in enumerate(asks, 9):
+        session.handle({"id": n, **ask})
+    return wire
+
+
+@pytest.fixture(autouse=True)
+def _no_lookups_yet():
+    from custom_components.public_access import mirror
+
+    mirror._LOOKUPS.clear()
+
+
+def test_channel_niner_looks_up_what_this_visitor_was_sent_as_it_was_sent():
+    wire = _tapped([
+        {"type": "channel_niner/photo", "hex": "A1B2C3", "registration": "anything", "model": "else", "more": 1},
+        {"type": "channel_niner/route", "callsign": "UAL12"},
+        {"type": "channel_niner/ship_photo", "ship": "367"},
+    ])
+    assert wire.forwarded == [
+        {"id": 9, "type": "channel_niner/photo", "hex": "a1b2c3", "registration": "N12", "model": "B738"},
+        {"id": 10, "type": "channel_niner/route", "callsign": "UAL12"},
+        {"id": 11, "type": "channel_niner/ship_photo", "ship": "367"},
+    ]
+
+
+@pytest.mark.parametrize("ask", [
+    {"type": "channel_niner/photo", "hex": "ffffff"},
+    {"type": "channel_niner/photo"},
+    {"type": "channel_niner/photo", "hex": ["a1b2c3"]},
+    {"type": "channel_niner/route", "callsign": "DAL1"},
+    {"type": "channel_niner/route", "callsign": ""},
+    {"type": "channel_niner/ship_photo", "ship": "1"},
+])
+def test_channel_niner_looks_nothing_else_up(ask):
+    assert _refused(_tapped([ask]))
+
+
 @pytest.mark.parametrize("kind", ["channel_niner/photo", "channel_niner/ship_photo", "channel_niner/route"])
-def test_channel_niner_looks_nothing_up_for_visitors(kind):
-    assert _refused(_ask(_niner(list(LANDMARK)), type=kind)[1])
+def test_channel_niner_looks_nothing_up_without_a_card(kind):
+    assert _refused(_ask(type=kind, hex="a1b2c3", ship="367", callsign="UAL12")[1])
+
+
+def test_channel_niner_looks_only_so_much_up():
+    from custom_components.public_access import mirror
+
+    wire = _tapped([{"type": "channel_niner/route", "callsign": "UAL12"}] * (mirror.MAX_NINER_LOOKUPS + 5))
+    assert len(wire.forwarded) == mirror.MAX_NINER_LOOKUPS and len(wire.answers) == 5
