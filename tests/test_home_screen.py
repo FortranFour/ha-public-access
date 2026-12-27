@@ -139,6 +139,22 @@ def test_a_link_can_have_its_own_icon(tmp_path, monkeypatch):
     assert asyncio.run(_get("app-icon-192.png")).body == own
 
 
+def test_a_new_picture_gets_a_new_address(monkeypatch):
+    pytest.importorskip("homeassistant")
+    from custom_components.public_access import assets
+
+    monkeypatch.setattr(assets, "_ICONS", assets._read_icons())
+    monkeypatch.setattr(assets, "_OWN_ICONS", {})
+    shared = assets.icon_version("elm")
+    assets._OWN_ICONS["elm"] = {"app-icon-192.png": b"new"}
+    own = assets.icon_version("elm")
+    assert own != shared == assets.icon_version("oak")
+    icons = core.app_manifest("elm", "S", "", None, own)["icons"]
+    assert all(i["src"].endswith(f".png?v={own}") for i in icons)
+    page = core.assemble_page(INDEX, "elm", app=("S", "S"), icons=own)
+    assert f'href="/elm/app-icon-180.png?v={own}"' in page and f'href="/elm/app-icon-48.png?v={own}"' in page
+
+
 def test_the_addresses_answer():
     pytest.importorskip("homeassistant")
     import asyncio

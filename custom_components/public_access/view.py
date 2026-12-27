@@ -398,7 +398,8 @@ class PublicDashboardView(HomeAssistantView):
             response = web.Response(
                 text=json_dumps(
                     assets.mirror_core().app_manifest(
-                        self.public_path, *self._coordinator.app_names, options.get(CONF_LOADING_BACKGROUND)
+                        self.public_path, *self._coordinator.app_names, options.get(CONF_LOADING_BACKGROUND),
+                        assets.icon_version(self.public_path),
                     )
                 ),
                 content_type="application/manifest+json",

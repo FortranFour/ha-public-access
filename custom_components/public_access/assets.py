@@ -7,6 +7,7 @@ read once during setup and served from memory afterwards.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from pathlib import Path
 from types import ModuleType
@@ -88,6 +89,14 @@ def icon(name: str, public_path: str | None = None) -> bytes | None:
     """One of the app icons, from memory; nothing for any other name. A link's
     own picture comes before the bundled one."""
     return _OWN_ICONS.get(public_path, {}).get(name) or _ICONS.get(name)
+
+
+def icon_version(public_path: str) -> str:
+    """A short name for the pictures a link has now; other pictures, another name."""
+    digest = hashlib.sha256()
+    for name in ICONS:
+        digest.update(icon(name, public_path) or b"")
+    return digest.hexdigest()[:10]
 
 
 def get(name: str) -> str:
