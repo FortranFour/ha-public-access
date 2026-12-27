@@ -108,6 +108,37 @@ def _view_class(view):
     return next(c for c in vars(view).values() if isinstance(c, type) and hasattr(c, "_serve_page"))
 
 
+def test_a_link_can_have_its_own_icon(tmp_path, monkeypatch):
+    pytest.importorskip("homeassistant")
+    import asyncio
+    from custom_components.public_access import assets
+
+    monkeypatch.setattr(assets, "_ICONS", {})
+    monkeypatch.setattr(assets, "_OWN_ICONS", {})
+    folder = tmp_path / "www" / "public_access" / "elm"
+    folder.mkdir(parents=True)
+    own = b"\x89PNG\r\n\x1a\nown"
+    (folder / "app-icon-192.png").write_bytes(own)
+    (folder / "app-icon-512.png").write_bytes(b"<svg/>")  # not a PNG
+    (folder / "secret.png").write_bytes(own)  # not an icon name
+
+    async def job(func, *args):
+        return func(*args)
+
+    hass = SimpleNamespace(
+        async_add_executor_job=job,
+        config=SimpleNamespace(path=lambda *parts: str(tmp_path.joinpath(*parts))),
+    )
+    asyncio.run(assets.async_preload(hass, "elm"))
+    asyncio.run(assets.async_preload(hass, "oak"))
+    shared = assets._read_icons()
+    assert assets.icon("app-icon-192.png", "elm") == own
+    assert assets.icon("app-icon-512.png", "elm") == shared["app-icon-512.png"]
+    assert assets.icon("app-icon-192.png", "oak") == shared["app-icon-192.png"]
+    assert assets.icon("secret.png", "elm") is None
+    assert asyncio.run(_get("app-icon-192.png")).body == own
+
+
 def test_the_addresses_answer():
     pytest.importorskip("homeassistant")
     import asyncio

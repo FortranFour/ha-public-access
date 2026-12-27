@@ -84,6 +84,8 @@ The first link is offered the address `public`; every further one is offered twe
 
 A visitor can add a link to a phone's Home Screen: **Share → Add to Home Screen** in Safari, **⋮ → Add to Home screen** in Chrome. It gets an icon of its own, opens full screen without the browser's bars, and always shows the dashboard as it is now. Its name is the link's **public title**, with the **short name** under the icon. Home Assistant's own app banner and login page stay out of it. Whoever has the icon still needs the link to be active: switched off or expired, it opens an error.
 
+**An icon of your own.** To give one link its own icon, put PNG pictures in `config/www/public_access/<public path>/` (for a link at `/elm`, `config/www/public_access/elm/`) and reload that link under *Settings → Devices & services*. The names are `app-icon-48.png`, `app-icon-180.png` (iPhone), `app-icon-192.png`, `app-icon-512.png` and `app-icon-maskable-512.png` (Android; keep the subject within the middle 80%), each as many pixels wide and high as its name says. A name that is missing uses the shared picture, and updates leave the folder alone. Phones that already have the icon keep the old one until it is removed and added again.
+
 ## Options
 
 | Option | Default | What it does |

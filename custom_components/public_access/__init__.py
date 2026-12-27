@@ -50,14 +50,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up one published dashboard."""
     domain_data = hass.data.setdefault(DOMAIN, {DATA_REGISTERED_PATHS: {}})
 
-    # Read every static file now, off the event loop: serving a request must never
-    # touch the filesystem.
-    await assets.async_preload(hass)
-
     coordinator = PublicDashboardCoordinator(hass, entry)
     domain_data[entry.entry_id] = {DATA_COORDINATOR: coordinator}
 
     public_path = {**entry.data, **entry.options}.get(CONF_PUBLIC_PATH)
+
+    # Read every static file now, off the event loop: serving a request must never
+    # touch the filesystem.
+    await assets.async_preload(hass, public_path)
+
     # path -> (entry_id, view). The view is kept so a path claimed earlier in this
     # run can be pointed at a new coordinator instead of staying dead.
     registered: dict[str, tuple[str, PublicDashboardView]] = domain_data[

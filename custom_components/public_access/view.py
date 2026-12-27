@@ -405,7 +405,7 @@ class PublicDashboardView(HomeAssistantView):
             )
             response.headers["Cache-Control"] = "no-cache"
             return response
-        if (picture := assets.icon(route)) is not None:
+        if (picture := assets.icon(route, self.public_path)) is not None:
             response = web.Response(body=picture, content_type="image/png")
             response.headers["Cache-Control"] = "public, max-age=86400"
             return response
