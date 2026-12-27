@@ -44,6 +44,7 @@ from .policy import (
     EventMemory,
     FrigateAccess,
     MediaMemory,
+    earth_cards,
     foundries_used,
     frigate_cameras_in,
     niner_centers,
@@ -366,6 +367,7 @@ class PublicDashboardCoordinator:
         strings: set[str] = set()
         conditions: set[str] = set()
         niner: dict[str, tuple[float, float] | None] = {}
+        earth: set[tuple[str, str]] = set()
         plains: list[dict[str, Any]] = []
         anything = False
         for panel in self.panels:
@@ -392,6 +394,7 @@ class PublicDashboardCoordinator:
             conditions |= collect_conditions(plain) | collect_conditions(sent)
             for card, center in niner_centers(plain).items():
                 niner[card] = niner.get(card) or center
+            earth |= earth_cards(plain)
         energy_panel = any(p.kind == "energy" for p in self.panels)
         if not anything and not energy_panel and not any(p.kind == "frigate" for p in self.panels):
             self._said = ()
@@ -435,6 +438,7 @@ class PublicDashboardCoordinator:
             *said, frozenset(strings), frozenset(conditions), frozenset(energy), shows_energy,
             tuple((p.path, p.kind, p.dashboard, p.views, p.support) for p in self.panels),
             tuple(sorted(niner.items())),
+            tuple(sorted(earth)),
         )
         return Access(
             energy=shows_energy,
@@ -449,6 +453,7 @@ class PublicDashboardCoordinator:
             hide_location=bool(self.options.get(CONF_HIDE_LOCATION, True)),
             conditions=conditions,
             niner=niner,
+            earth=earth,
         )
 
     async def _async_auto_entities(self, configs: list[dict[str, Any]]) -> set[str]:

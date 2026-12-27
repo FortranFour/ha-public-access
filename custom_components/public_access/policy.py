@@ -660,6 +660,46 @@ def niner_centers(node: Any) -> dict[str, tuple[float, float] | None]:
     return found
 
 
+# Earth & Universe: what its cards ask for, and the cards that need it.
+EARTH_CARD = "earth_universe/card"
+EARTH_CARDS: dict[str, str] = {
+    "custom:earth-universe-tide-card": "tide",
+    "custom:earth-universe-current-card": "current",
+    "custom:earth-universe-sky-card": "sky",
+    "custom:earth-universe-sun-card": "sun",
+    "custom:earth-universe-burn-card": "sun",
+}
+
+
+def earth_cards(node: Any) -> set[tuple[str, str]]:
+    """The Earth & Universe cards in the published views: what each asks for,
+    and the place written in it (empty for the home)."""
+    found: set[tuple[str, str]] = set()
+    stack = [node]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, dict):
+            kind = value.get("type")
+            if isinstance(kind, str) and kind in EARTH_CARDS:
+                found.add((EARTH_CARDS[kind], _text(value.get("place"))))
+            stack.extend(value.values())
+        elif isinstance(value, list):
+            stack.extend(value)
+    return found
+
+
+def _vague(value: Any) -> Any:
+    """Times to the minute and angles to a hundredth: enough to draw, but not
+    to work out from them exactly where they were seen."""
+    if isinstance(value, float):
+        return round(value / 60) * 60 if value > 1e9 else round(value, 2)
+    if isinstance(value, dict):
+        return {k: _vague(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_vague(v) for v in value]
+    return value
+
+
 @dataclass
 class Access:
     """Everything one published dashboard lets a visitor read."""
@@ -684,6 +724,8 @@ class Access:
     energy: bool = False
     # Channel Niner cards on the published views, and the middle of each map.
     niner: dict[str, tuple[float, float] | None] = field(default_factory=dict)
+    # Earth & Universe cards on the published views (earth_cards).
+    earth: set[tuple[str, str]] = field(default_factory=set)
     # The written texts with entity tokens, as patterns; made on first use.
     _token_patterns: list[Any] | None = field(default=None, repr=False, compare=False)
 
@@ -721,6 +763,25 @@ class Access:
                     {k: v for k, v in item.items() if k not in _FROM_HOME}
                     for item in event[key] if isinstance(item, dict)
                 ]
+        return seen
+
+    # -- Earth & Universe -------------------------------------------------------
+
+    def earth_request(self, msg: dict[str, Any]) -> dict[str, Any] | None:
+        """What a visitor's card may ask for, or None if no published card does."""
+        card, place = msg.get("card"), _text(msg.get("place"))
+        if not isinstance(card, str) or (card, place) not in self.earth:
+            return None
+        return {"card": card, **({"place": place} if place else {})}
+
+    def earth_answer(self, result: dict[str, Any]) -> dict[str, Any]:
+        """The answer as a visitor gets it: without how far the home is from
+        the station, and nothing so exact that it tells where the home is."""
+        if not self.hide_location:
+            return result
+        seen = _vague({k: v for k, v in result.items() if k != "distance"})
+        if isinstance(stars := seen.get("stars"), dict) and isinstance(stars.get("latitude"), (int, float)):
+            stars["latitude"] = round(stars["latitude"], 1)
         return seen
 
     # -- templates ------------------------------------------------------------

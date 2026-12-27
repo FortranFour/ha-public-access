@@ -895,6 +895,41 @@ NINER_EVENT = {
 }
 
 
+def _earth(*cards, hide=True):
+    from custom_components.public_access.policy import earth_cards
+
+    access = _access()
+    access.earth = earth_cards({"views": [{"sections": [{"cards": [{"type": "custom:stack-in-card", "cards": list(cards)}]}]}]})
+    access.hide_location = hide
+    return access
+
+
+def test_earth_universe_shows_only_the_cards_that_are_published():
+    sky = {"type": "custom:earth-universe-sky-card"}
+    burn = {"type": "custom:earth-universe-burn-card", "place": "cabin"}
+    assert _refused(_ask(type="earth_universe/card", card="sky")[1])
+    access = _earth(sky, burn)
+    assert _ask(access, type="earth_universe/card", card="sky")[1].forwarded
+    assert _ask(access, type="earth_universe/card", card="sun", place="cabin")[1].forwarded
+    for asked in ({"card": "tide"}, {"card": "sun"}, {"card": "sky", "place": "cabin"}, {"card": ["sky"]}, {}):
+        assert _refused(_ask(access, type="earth_universe/card", **asked)[1]), asked
+
+
+def test_earth_universe_does_not_tell_where_the_home_is():
+    answer = {"station": "Pier", "distance": 1.63, "stars": {"latitude": 32.87214, "sidereal": 61.951},
+              "day": {"sunrise": 1798383001.4567}, "tracks": {"Moon": [[12.34567, 101.23456]]}, "speeds": [0.361]}
+    for hide in (True, False):
+        session, _ = _ask(_earth({"type": "custom:earth-universe-sky-card"}, hide=hide), type="earth_universe/card", card="sky")
+        sent = session._filter_outbound({"id": 7, "type": "result", "success": True, "result": json.loads(json.dumps(answer))})["result"]
+        if not hide:
+            assert sent == answer
+            continue
+        assert "distance" not in sent and sent["station"] == "Pier"
+        assert sent["stars"]["latitude"] == 32.9
+        assert sent["day"]["sunrise"] == 1798383000
+        assert sent["tracks"]["Moon"] == [[12.35, 101.23]]
+
+
 def _niner(center, hide=True, card="custom:channel-niner-card"):
     from custom_components.public_access.policy import niner_centers
 

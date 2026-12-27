@@ -44,6 +44,7 @@ from homeassistant.helpers.storage import Store
 
 from .policy import (
     CHECKED_TEMPLATE_SECONDS,
+    EARTH_CARD,
     MAX_SIGN_SECONDS,
     NINER_CARDS,
     NINER_LOOKUPS,
@@ -193,6 +194,9 @@ ALLOWED_TYPES: frozenset[str] = frozenset(
         "channel_niner/photo",
         "channel_niner/ship_photo",
         "channel_niner/route",
+        # Earth & Universe: only what a card on a published view shows, and not
+        # where the home is (see policy.Access.earth_answer).
+        "earth_universe/card",
         "sensor/numeric_device_classes",
         "manifest/list",
         "manifest/get",
@@ -537,6 +541,8 @@ class MirrorSession:
                 message["result"] = public_core_config(
                     result, self._title, self._access.hide_location
                 )
+            elif kind == EARTH_CARD and isinstance(result, dict):
+                message["result"] = self._access.earth_answer(result)
             elif kind == "uix/get_foundries" and isinstance(result, dict):
                 message["result"] = self._access.uix_payload(result)
             elif kind in STATISTIC_LIST_TYPES and isinstance(result, list):
@@ -962,6 +968,12 @@ class MirrorSession:
                 self._note(f"Channel Niner map not shown to a visitor: {why}.")
                 self._refuse(msg_id, kind, f"({why})")
                 return
+        elif kind == EARTH_CARD:
+            asked = self._access.earth_request(msg)
+            if asked is None:
+                self._refuse(msg_id, kind, "(no such card on a published view)")
+                return
+            msg = {"id": msg_id, "type": kind, **asked}
         elif kind in NINER_LOOKUPS:
             lookup = self._niner_lookup(kind, msg)
             if lookup is None:
