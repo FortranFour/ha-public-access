@@ -692,7 +692,7 @@ def _vague(value: Any) -> Any:
     """Times to the minute and angles to a hundredth: enough to draw, but not
     to work out from them exactly where they were seen."""
     if isinstance(value, float):
-        return round(value / 60) * 60 if value > 1e9 else round(value, 2)
+        return round(value / 60) * 60 if value > 1e9 else round(value, 2 if abs(value) >= 1 else 4)
     if isinstance(value, dict):
         return {k: _vague(v) for k, v in value.items()}
     if isinstance(value, list):
