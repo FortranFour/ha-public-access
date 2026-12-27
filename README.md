@@ -80,6 +80,10 @@ The first link is offered the address `public`; every further one is offered twe
 | **Time limit** | When the time is up the same happens by itself, and Home Assistant shows you a notification naming the link. The entry stays, marked expired on its switch (`expired: true`) and at the top of its options. Give it a new time limit, or tick *Remove the time limit*, to bring it back. The boxes of *Valid for* are days, hours, minutes, seconds. |
 | **Sidebar** | Shown only when a link has more than one panel. It lists the link's panels and nothing else: no notifications, no profile, no settings. A view of a further dashboard that you add later is not published until you tick it. |
 
+## As an app on a phone
+
+A visitor can add a link to a phone's Home Screen: **Share → Add to Home Screen** in Safari, **⋮ → Add to Home screen** in Chrome. It gets an icon of its own, opens full screen without the browser's bars, and always shows the dashboard as it is now. Its name is the link's **public title**, with the **short name** under the icon. Home Assistant's own app banner and login page stay out of it. Whoever has the icon still needs the link to be active: switched off or expired, it opens an error.
+
 ## Options
 
 | Option | Default | What it does |
@@ -89,6 +93,7 @@ The first link is offered the address `public`; every further one is offered twe
 | Supporting views | — | Sent, but not shown as tabs |
 | Show the tab bar | on | Off: no header at all, even with several views; cards still navigate between them |
 | Public title | the dashboard's name | Shown in the browser tab and as the installation's name |
+| Short name | the public title | Shown under the icon when a visitor adds the page to a phone's Home Screen |
 | Public path | `public` | Where it is public. A change takes effect after a restart |
 | Ask search engines not to index it | on | Keeps the page out of Google and friends |
 | Keep the home's coordinates from visitors | on | Visitors' browsers are told the home is at 0, 0. Off: they get the real coordinates, which a card that centres on the home (a weather radar) needs |

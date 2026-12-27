@@ -35,6 +35,7 @@ from .const import (
     CONF_PUBLIC_PATH,
     CONF_SHOW_TABS,
     CONF_SUPPORT_VIEWS,
+    CONF_SHORT_NAME,
     CONF_TITLE,
     CONF_VIEWS,
 )
@@ -228,6 +229,12 @@ class PublicDashboardCoordinator:
     @property
     def public_title(self) -> str | None:
         return (self.options.get(CONF_TITLE) or "").strip() or None
+
+    @property
+    def app_names(self) -> tuple[str, str]:
+        """The link's name on a Home Screen, and the one that fits under its icon."""
+        name = self.public_title or (self.panels[0].title if self.panels else None) or "Dashboard"
+        return name, (self.options.get(CONF_SHORT_NAME) or "").strip() or name
 
     @property
     def show_header(self) -> bool:

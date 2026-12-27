@@ -394,6 +394,21 @@ class PublicDashboardView(HomeAssistantView):
         options = self._options
         if route == "healthz":
             return self._json({"status": "ok", "path": self.public_path, "mode": "mirror"})
+        if route == "app.webmanifest":
+            response = web.Response(
+                text=json_dumps(
+                    assets.mirror_core().app_manifest(
+                        self.public_path, *self._coordinator.app_names, options.get(CONF_LOADING_BACKGROUND)
+                    )
+                ),
+                content_type="application/manifest+json",
+            )
+            response.headers["Cache-Control"] = "no-cache"
+            return response
+        if (picture := assets.icon(route)) is not None:
+            response = web.Response(body=picture, content_type="image/png")
+            response.headers["Cache-Control"] = "public, max-age=86400"
+            return response
         if route == "api/history/period" or route.startswith("api/history/period/"):
             # Cards that read history over REST instead of the websocket
             # (ApexCharts) are steered here by the page; same shape, same
@@ -424,6 +439,7 @@ class PublicDashboardView(HomeAssistantView):
             options.get(CONF_LOADING_BACKGROUND),
             self._coordinator.show_header,
             [p.path for p in self._coordinator.panels],
+            self._coordinator.app_names,
         )
         if html is None:
             # Defensive: the frontend glue ships with the integration.

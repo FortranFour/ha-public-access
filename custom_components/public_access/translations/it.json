@@ -85,6 +85,7 @@
           "support_views": "Viste di supporto (inviate, ma non mostrate come schede)",
           "show_tabs": "Mostra la barra delle schede quando sono pubblicate più viste",
           "title": "Titolo pubblico",
+          "short_name": "Nome breve, sotto l'icona del telefono",
           "public_path": "Percorso pubblico (la parte dopo l’indirizzo del tuo Home Assistant)",
           "noindex": "Chiedi ai motori di ricerca di non indicizzarla",
           "hide_location": "Non comunicare ai visitatori le coordinate della casa",
@@ -105,7 +106,8 @@
         },
         "data_description": {
           "support_views": "Per le card che riusano qualcosa da un'altra scheda: card di riferimento, popup, una planimetria 3D i cui popup mostrano card tenute altrove. Una vista di supporto non ha una scheda, ma un visitatore che la cerca può leggerla: non deve contenere nulla di privato.",
-          "title": "Mostrato nella scheda del browser al posto del nome della dashboard e del nome della tua casa. Vuoto: il nome della dashboard.",
+          "title": "Mostrato nella scheda del browser al posto del nome della dashboard e del nome della tua casa. Vuoto: il nome della dashboard. È anche il nome dell'app per chi aggiunge la pagina alla schermata Home del telefono.",
+          "short_name": "Sotto un'icona c'è posto per circa 12 lettere. Vuoto: il titolo pubblico.",
           "camera_streams": "Solo per le telecamere presenti in una vista pubblicata. Disattivato: quelle telecamere mostrano immagini fisse.",
           "frigate_cameras": "Eventi, istantanee, clip e registrazioni di queste telecamere possono essere aperti dalle card delle viste pubblicate. Le telecamere la cui entità o il cui nome compare in una vista pubblicata sono incluse senza elencarle qui; tutte le altre restano chiuse.",
           "hide_location": "Normalmente il frontend di Home Assistant riceve la posizione della casa. Attivo: i browser dei visitatori ricevono 0, 0. Una card centrata sulla casa (un radar meteo) mostra allora il posto sbagliato; disattivalo se le viste pubblicate mostrano comunque dove si trova la casa.",

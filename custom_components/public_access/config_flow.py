@@ -50,6 +50,7 @@ from .const import (
     CONF_PUBLIC_PATH,
     CONF_SHOW_TABS,
     CONF_SUPPORT_VIEWS,
+    CONF_SHORT_NAME,
     CONF_TITLE,
     CONF_VALID_FOR,
     CONF_VIEW_PATH,
@@ -609,6 +610,7 @@ class PublicAccessOptionsFlow(_MoreViews, OptionsFlow):
                     CONF_VIEWS: chosen,
                     CONF_SUPPORT_VIEWS: support,
                     CONF_TITLE: (user_input.get(CONF_TITLE) or "").strip(),
+                    CONF_SHORT_NAME: (user_input.get(CONF_SHORT_NAME) or "").strip(),
                     CONF_NAME: (user_input.get(CONF_NAME) or "").strip(),
                     CONF_ENERGY: bool(user_input.get(CONF_ENERGY)),
                     **frigate,
@@ -674,6 +676,9 @@ class PublicAccessOptionsFlow(_MoreViews, OptionsFlow):
             vol.Required(CONF_SHOW_TABS, default=current.get(CONF_SHOW_TABS, True)): bool,
             vol.Optional(
                 CONF_TITLE, description={"suggested_value": current.get(CONF_TITLE) or ""}
+            ): str,
+            vol.Optional(
+                CONF_SHORT_NAME, description={"suggested_value": current.get(CONF_SHORT_NAME) or ""}
             ): str,
             vol.Required(
                 CONF_PUBLIC_PATH, default=current.get(CONF_PUBLIC_PATH)

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import re
+from html import escape as html_escape
 from typing import Any
 
 API_VERSION = 1
@@ -213,19 +214,77 @@ def loading_style(color: str | None) -> str:
     return f"<style>{css}</style>"
 
 
+# -- a link on a Home Screen --------------------------------------------------------
+
+# Home Assistant's page names itself for phones: its own manifest, which opens
+# the owner's login page, its own icons, and a banner for its own app.
+_OWN_APP = re.compile(
+    r"""<link\b[^>]*\brel=["']?(?:manifest|icon|mask-icon|apple-touch-icon)(?=["'\s>])[^>]*>"""
+    r"""|<meta\b[^>]*\bname=["']?(?:apple-itunes-app|apple-mobile-web-app-title"""
+    r"""|application-name|msapplication-config)(?=["'\s>])[^>]*>""",
+    re.I,
+)
+_OWN_TITLE = re.compile(r"<title>[^<]*</title>", re.I)
+APP_MANIFEST = "app.webmanifest"
+
+
+def app_manifest(public_path: str, name: str, short_name: str, background: str | None = None) -> dict:
+    """The web app manifest of one link: its name, its icon, and itself as the
+    page that opens."""
+    base = "/" + public_path
+    color = background if background and HEX_COLOR.fullmatch(background) else "#ffffff"
+    return {
+        "id": base,
+        "name": name,
+        "short_name": short_name or name,
+        "start_url": base,
+        # Covers the views (/path/view) and the link's other panels (/path_name).
+        "scope": base,
+        "display": "standalone",
+        "background_color": color,
+        "theme_color": color,
+        "icons": [
+            {"src": f"{base}/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": f"{base}/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": f"{base}/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }
+
+
+def own_app(index_html: str, public_path: str, name: str, short_name: str) -> str:
+    """The page with this link's name and icon in place of Home Assistant's."""
+    base = "/" + public_path
+    label, short = html_escape(name, quote=True), html_escape(short_name or name, quote=True)
+    end = index_html.find("</head>")
+    head, rest = (index_html[:end], index_html[end:]) if end >= 0 else (index_html, "")
+    head = _OWN_TITLE.sub("", _OWN_APP.sub("", head))
+    return head + (
+        f"<title>{label}</title>"
+        f'<link rel="manifest" href="{base}/{APP_MANIFEST}">'
+        f'<link rel="icon" type="image/png" sizes="48x48" href="{base}/app-icon-48.png">'
+        f'<link rel="apple-touch-icon" href="{base}/app-icon-180.png">'
+        f'<meta name="apple-mobile-web-app-title" content="{short}">'
+        f'<meta name="application-name" content="{label}">'
+    ) + rest
+
+
 def assemble_page(
     index_html: str,
     public_path: str,
     loading_background: str | None = None,
     show_header: bool = False,
     paths: list[str] | None = None,
+    app: tuple[str, str] | None = None,
 ) -> str:
     """Home Assistant's own index page with the scripts put in place.
+    ``app`` is the link's name and short name on a Home Screen.
     ``paths`` are the public addresses of every panel of the link; more than
     one brings the sidebar."""
     sidebar = len(paths or []) > 1
     early = head_script(public_path, paths, sidebar) + loading_style(loading_background)
     glass = glass_script(show_header, sidebar)
+    if app:
+        index_html = own_app(index_html, public_path, *app)
     head = index_html.find("<head>")
     if head < 0:
         return early + index_html + glass

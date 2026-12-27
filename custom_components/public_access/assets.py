@@ -19,8 +19,17 @@ _LOGGER = logging.getLogger(__name__)
 
 ASSETS_DIR = Path(__file__).parent / "assets"
 BUNDLED = ("unavailable.html",)
+# What a phone shows for a link that is added to its Home Screen.
+ICONS = (
+    "app-icon-48.png",
+    "app-icon-180.png",
+    "app-icon-192.png",
+    "app-icon-512.png",
+    "app-icon-maskable-512.png",
+)
 
 _CACHE: dict[str, str] = {}
+_ICONS: dict[str, bytes] = {}
 
 
 def _read_bundled() -> dict[str, str]:
@@ -34,9 +43,25 @@ def _read_bundled() -> dict[str, str]:
     return out
 
 
+def _read_icons() -> dict[str, bytes]:
+    out: dict[str, bytes] = {}
+    for name in ICONS:
+        try:
+            out[name] = (ASSETS_DIR / name).read_bytes()
+        except OSError:
+            _LOGGER.error("Bundled asset %s is missing", name)
+    return out
+
+
 async def async_preload(hass: HomeAssistant) -> None:
     """Read the bundled assets."""
     _CACHE.update(await hass.async_add_executor_job(_read_bundled))
+    _ICONS.update(await hass.async_add_executor_job(_read_icons))
+
+
+def icon(name: str) -> bytes | None:
+    """One of the app icons, from memory; nothing for any other name."""
+    return _ICONS.get(name)
 
 
 def get(name: str) -> str:

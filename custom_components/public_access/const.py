@@ -12,6 +12,7 @@ CONF_VIEWS: Final = "views"  # the views shown as tabs
 CONF_SUPPORT_VIEWS: Final = "support_views"  # sent but hidden from the tab bar
 CONF_SHOW_TABS: Final = "show_tabs"
 CONF_TITLE: Final = "title"
+CONF_SHORT_NAME: Final = "short_name"  # under the icon on a phone
 CONF_CAMERA_STREAMS: Final = "camera_streams"
 CONF_FRIGATE_CAMERAS: Final = "frigate_cameras"
 CONF_HIDE_LOCATION: Final = "hide_location"

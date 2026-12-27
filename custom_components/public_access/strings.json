@@ -85,6 +85,7 @@
           "support_views": "Supporting views (sent, but not shown as tabs)",
           "show_tabs": "Show the tab bar when several views are published",
           "title": "Public title",
+          "short_name": "Short name, for under the icon on a phone",
           "public_path": "Public path (the part after your Home Assistant address)",
           "noindex": "Ask search engines not to index it",
           "hide_location": "Keep the home's coordinates from visitors",
@@ -105,7 +106,8 @@
         },
         "data_description": {
           "support_views": "For cards that reuse something from another tab: reference cards, popups, a 3D floor plan whose popups show cards kept elsewhere. A supporting view has no tab, but a visitor who looks for it can read it, so it must hold nothing private.",
-          "title": "Shown in the browser tab instead of the dashboard's own name and your home's name. Empty: the dashboard's name.",
+          "title": "Shown in the browser tab instead of the dashboard's own name and your home's name. Empty: the dashboard's name. It is also the app's name for a visitor who adds the page to a phone's Home Screen.",
+          "short_name": "A phone has room for about 12 letters under an icon. Empty: the public title.",
           "camera_streams": "Only for cameras on a published view. Off: those cameras show still pictures.",
           "frigate_cameras": "Events, snapshots, clips and recordings of these cameras can be opened by cards on the published views. Cameras whose camera entity or name is on a published view are included without being listed here; every other camera stays closed.",
           "hide_location": "Home Assistant's frontend is normally told where the home is. On: visitors' browsers get 0, 0 instead. A card that centres on the home (a weather radar) then shows the wrong place; switch this off if your published views show where the home is anyway.",
