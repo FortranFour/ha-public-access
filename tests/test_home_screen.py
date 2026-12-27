@@ -67,6 +67,7 @@ def test_the_manifest_opens_the_link():
 
 
 def test_every_icon_named_is_shipped():
+    pytest.importorskip("homeassistant")
     from custom_components.public_access import assets
 
     icons = assets._read_icons()
@@ -83,6 +84,7 @@ def test_every_icon_named_is_shipped():
     ({}, ("Live", "Live")),
 ])
 def test_names_come_from_the_link(options, expected):
+    pytest.importorskip("homeassistant")
     from custom_components.public_access.coordinator import PublicDashboardCoordinator as Coordinator
 
     link = SimpleNamespace(
@@ -107,6 +109,7 @@ def _view_class(view):
 
 
 def test_the_addresses_answer():
+    pytest.importorskip("homeassistant")
     import asyncio
 
     manifest = asyncio.run(_get("app.webmanifest"))
