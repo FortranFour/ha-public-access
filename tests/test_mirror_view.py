@@ -915,6 +915,16 @@ def test_earth_universe_shows_only_the_cards_that_are_published():
         assert _refused(_ask(access, type="earth_universe/card", **asked)[1]), asked
 
 
+def test_the_wave_card_and_its_shore_reach_visitors_whole():
+    wave = {"type": "custom:earth-universe-wave-card", "spot": "Scripps Pier"}
+    assert _refused(_ask(_earth({"type": "custom:earth-universe-sky-card"}), type="earth_universe/card", card="waves")[1])
+    session, asked = _ask(_earth(wave), type="earth_universe/card", card="waves")
+    assert asked.forwarded
+    answer = {"source": "scripps", "start": 1798534800, "step": 10800, "here": 26, "shore": [[-2310, -5832], [0, 0]],
+              "spots": [{"name": "Scripps Pier", "at": [35, -712], "height": [57, 288], "swell": [34, 134], "period": [14, 10], "from": [302, 291]}]}
+    assert session._filter_outbound({"id": 7, "type": "result", "success": True, "result": json.loads(json.dumps(answer))})["result"] == answer
+
+
 def test_earth_universe_does_not_tell_where_the_home_is():
     answer = {"station": "Pier", "distance": 1.63, "stars": {"latitude": 32.87214, "sidereal": 61.951},
               "day": {"sunrise": 1798383001.4567}, "tracks": {"Moon": [[12.34567, 101.23456]]}, "speeds": [0.361], "strength": 0.025}

@@ -668,6 +668,7 @@ EARTH_CARDS: dict[str, str] = {
     "custom:earth-universe-sky-card": "sky",
     "custom:earth-universe-sun-card": "sun",
     "custom:earth-universe-burn-card": "sun",
+    "custom:earth-universe-wave-card": "waves",
 }
 
 
