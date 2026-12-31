@@ -87,7 +87,7 @@ A visitor can add a link to a phone's Home Screen: **Share → Add to Home Scree
 
 **An icon of your own.** To give one link its own icon, put PNG pictures in `config/www/public_access/<public path>/` (for a link at `/elm`, `config/www/public_access/elm/`) and reload that link under *Settings → Devices & services*. The names are `app-icon-48.png`, `app-icon-180.png` (iPhone), `app-icon-192.png`, `app-icon-512.png` and `app-icon-maskable-512.png` (Android; keep the subject within the middle 80%), each as many pixels wide and high as its name says. A name that is missing uses the shared picture, and updates leave the folder alone. Phones that already have the icon keep the old one until it is removed and added again.
 
-**The page's own name.** The browser tab, a bookmark and the loading screen carry the link's title and icon, not Home Assistant's, and the page's source has no comments in it. This is a matter of looks. Anyone who examines the page can still tell what it is made with, from its address and its file names.
+**The page's own name.** The browser tab, a bookmark and the loading screen carry the link's title and icon, not Home Assistant's, and the page's source has no comments in it. While Home Assistant restarts, a visitor who has the page open, or is just opening it, reads that a few improvements are going in, and the page comes back by itself. This is a matter of looks. Anyone who examines the page can still tell what it is made with, from its address and its file names.
 
 ## Options
 

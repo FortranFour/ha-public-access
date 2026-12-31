@@ -285,7 +285,8 @@ SYSTEM_DATA_KEYS: frozenset[str] = frozenset({"core", "energy"})
 TEMPLATE_NOT_RENDERED = "Read-only public view: this template is not rendered"
 
 # Sent by the public page itself, never by Home Assistant's frontend.
-PAGE_REPORT_TYPE = "public_access/page_error"
+PAGE_REPORT_TYPE = "public_access/note"
+PAGE_REPORT_TYPES = (PAGE_REPORT_TYPE, "public_access/page_error")  # the second: pages from before 0.14.1
 
 # Answered with an empty, successful result rather than forwarded or refused.
 QUIET_TYPES: dict[str, Any] = {
@@ -890,7 +891,7 @@ class MirrorSession:
             )
             return
 
-        if kind == PAGE_REPORT_TYPE:
+        if kind in PAGE_REPORT_TYPES:
             # The page telling the owner what went wrong in it (a card that
             # threw, a script that did not load). Kept for the owner's
             # diagnostics; it goes nowhere else and asks nothing of Home

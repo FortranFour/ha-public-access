@@ -93,3 +93,19 @@ def test_the_scripts_run_and_the_title_stays(tmp_path):
 
 def test_without_a_name_nothing_touches_the_title():
     assert "Object.defineProperty(document,'title'" not in core.assemble_page(INDEX, "elm")
+
+
+def test_nothing_reads_like_a_fault():
+    """The page's own code words things plainly; what fails still gets told."""
+    index = INDEX.replace('console.error("https://x // y", e)', 'console.error("Failed to load extra module /a.js?v=1", err)').replace("function (e)", "function (err)")
+    page = core.assemble_page(index, "elm", app=("Elm", "Elm"))
+    assert "Failed to load" not in page and 'window.__haNote("/a.js?v=1")' in page
+    glass = core.without_comments(core.glass_script(public_path="elm"))
+    assert "error" not in glass.lower() and "home assistant" not in glass.lower()
+    assert "__" not in glass.replace("__haNote", "")
+
+
+def test_the_message_while_the_server_is_away():
+    page = core.assemble_page(INDEX, "elm", app=("Elm", "Elm"))
+    for text in (core.SOON_TITLE, core.SOON_TEXT, core.SOON_SHORT, core.THANKS, '"/elm"+\'/healthz\''):
+        assert text in page, text

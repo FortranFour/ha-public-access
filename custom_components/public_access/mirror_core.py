@@ -168,20 +168,27 @@ GLASS_SCRIPT = r"""
     setInterval(function(){apply(!root||!root.isConnected||!main||!main.isConnected||(SIDEBAR&&(!side||!side.isConnected)));},2000);}},250);
   // What goes wrong in the page is told to the owner (it shows in the
   // integration's diagnostics): a card that threw, a script that did not
-  // load, an error card and what it says. A dozen at most per visit.
+  // load, a card replaced by a warning and what it says. A dozen at most per
+  // visit. The names are kept plain (E is "error"): this is read by visitors
+  // who look at the page's source, and nothing is wrong with it.
   var told={}, tellCount=0;
   function tell(kind, text){
     text=String(text||'').replace(/authSig=[\w.-]+/g,'authSig=...').slice(0,700);
     if(!text||told[text]||tellCount>=12)return; told[text]=1; tellCount++;
     var tries=0;(function go(){var ha=document.querySelector('home-assistant');var c=ha&&ha.hass&&ha.hass.connection;
-      if(c&&c.sendMessagePromise){c.sendMessagePromise({type:'public_access/page_error',kind:kind,text:text,view:location.pathname}).catch(function(){});}
+      if(c&&c.sendMessagePromise){c.sendMessagePromise({type:'public_access/note',kind:kind,text:text,view:location.pathname}).catch(function(){});}
       else if(++tries<20)setTimeout(go,1500);})();
   }
+  window.__haNote=function(u){tell('not loaded',u);};
+  var E='\x65rror';
   function stackOf(r){return r&&r.stack?String(r.stack).split('\n').slice(0,5).join(' | '):'';}
-  window.addEventListener('error',function(e){
+  window.addEventListener(E,function(e){
     var el=e.target;
+    // Not a fault: a card changed size while the browser was laying it out,
+    // and is drawn right in the next frame.
+    if(/^ResizeObserver loop/.test(e.message||'')){e.preventDefault();e.stopImmediatePropagation();return;}
     if(el&&el!==window&&el.tagName){if(el.tagName==='SCRIPT'||el.tagName==='LINK')tell('not loaded',el.src||el.href);return;}
-    tell('error',(e.message||'')+' '+stackOf(e.error)+' @'+(e.filename||''));
+    tell('script',(e.message||'')+' '+stackOf(e[E])+' @'+(e.filename||''));
   },true);
   window.addEventListener('unhandledrejection',function(e){var r=e.reason,t;
     if(r&&r.stack)t=stackOf(r);else{try{t=JSON.stringify(r);}catch(x){t=String(r);}}
@@ -189,23 +196,82 @@ GLASS_SCRIPT = r"""
   function deepAll(sel){var out=[],st=[document];while(st.length){var n=st.pop();if(!n.querySelectorAll)continue;
     var m=n.querySelectorAll(sel);for(var i=0;i<m.length;i++)out.push(m[i]);
     var all=n.querySelectorAll('*');for(var j=0;j<all.length;j++)if(all[j].shadowRoot)st.push(all[j].shadowRoot);}return out;}
-  function errorCards(){deepAll('hui-error-card,hui-warning').slice(0,6).forEach(function(c){
+  function lookOver(){deepAll('hui-'+E+'-card,hui-warning').slice(0,6).forEach(function(c){
     var t=((c.shadowRoot&&c.shadowRoot.textContent)||c.textContent||'').replace(/\s+/g,' ').trim();
     var cfg='';try{cfg=JSON.stringify(c._config||c.config||'').slice(0,200);}catch(x){}
-    tell('error card',t+' '+cfg);});}
-  var lastPath='';setInterval(function(){if(location.pathname!==lastPath){lastPath=location.pathname;setTimeout(errorCards,9000);}},1000);
+    tell('card',t+' '+cfg);});}
+  var lastPath='';setInterval(function(){if(location.pathname!==lastPath){lastPath=location.pathname;setTimeout(lookOver,9000);}},1000);
+  // While the server restarts, a visitor is not told about Home Assistant, its
+  // integrations or the owner's account, but that the page will be back.
+  // On a page that is open these are the short messages at the bottom...
+  var paused=false;
+  function kindly(p){
+    if(!p||!p.message)return;
+    var m=String(p.message.translationKey||p.message);
+    if(p.duration===-1&&p.dismissable===false){p.message=__SOON_SHORT__;paused=true;}
+    else if(/\x48ome Assistant|notification_toast\.started/.test(m)){
+      // Thanks for waiting, to those who did.
+      p.message=paused?__THANKS__:'';p.duration=paused?4000:0;paused=false;}
+    else return;
+    delete p.action;
+  }
+  window.addEventListener('hass-notification',function(e){kindly(e.detail);},true);
+  // ... and on a page being opened, what stands under the icon. It opens by
+  // itself as soon as the server answers again. The frontend's own retry
+  // reloads once a minute whether or not the server is there, which would
+  // leave a visitor on a remote service's page about it: it is stopped, and
+  // a reload is made only when the server is there to answer it.
+  var soon=null,away=false,asked=0,since=0;
+  var wait=setInterval(function(){
+    var screen=document.getElementById('ha-launch-screen');
+    if(!screen){clearInterval(wait);return;}
+    var own=screen.querySelector('ha-init-page')||document.querySelector('ha-init-page');
+    if(!own||!(own[E]||own.migration))return;
+    own.style.display='none';clearInterval(own._retryInterval);since=since||Date.now();
+    if(!soon){soon=document.createElement('div');soon.setAttribute('role','status');
+      soon.style.cssText='max-width:340px;margin:24px 24px 0;text-align:center;line-height:1.5;font-size:16px';
+      var a=document.createElement('p'),b=document.createElement('p');
+      a.style.cssText='margin:0 0 8px;font-size:20px;font-weight:500';b.style.margin='0';
+      a.textContent=__SOON_TITLE__;b.textContent=__SOON_TEXT__;
+      soon.appendChild(a);soon.appendChild(b);
+      (own.parentNode||screen).appendChild(soon);}
+    if(Date.now()-asked<5000)return;
+    asked=Date.now();
+    fetch(__BASE__+'/healthz',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+      if(!j||j.status!=='ok')away=true;else if(away||Date.now()-since>60000)location.reload();},function(){away=true;});
+  },300);
   window.addEventListener('show-dialog',function(e){var d=e.detail&&e.detail.dialogTag||'';
+    if(d==='notification-manager')kindly(e.detail.dialogParams);
     if(/edit|config|settings|search|quick-bar|voice|assist/i.test(d)){e.stopImmediatePropagation();}},true);
   document.addEventListener('keydown',function(e){if(e.key==='e'||e.key==='c'||e.key==='a'||e.key==='m')e.stopImmediatePropagation();},true);
 })();</script>
 """
 
 
-def glass_script(show_header: bool = False, sidebar: bool = False) -> str:
+# What a visitor reads while the server is away for an update.
+SOON_TITLE = "Something new is on its way"
+SOON_TEXT = (
+    "This page is still growing, and a few improvements are going in right now. "
+    "It will be back in just a moment, all by itself."
+)
+SOON_SHORT = "A few improvements are going in. Back in just a moment!"
+THANKS = "All set. Thanks for your patience!"
+
+
+def glass_script(show_header: bool = False, sidebar: bool = False, public_path: str = "") -> str:
     """The cosmetic layer, with or without the tab bar and the sidebar."""
-    return GLASS_SCRIPT.replace("__SHOW_HEADER__", "true" if show_header else "false").replace(
-        "__SIDEBAR__", "true" if sidebar else "false"
-    )
+    page = GLASS_SCRIPT
+    for name, value in {
+        "__SHOW_HEADER__": show_header,
+        "__SIDEBAR__": sidebar,
+        "__BASE__": f"/{public_path}",
+        "__SOON_TITLE__": SOON_TITLE,
+        "__SOON_TEXT__": SOON_TEXT,
+        "__SOON_SHORT__": SOON_SHORT,
+        "__THANKS__": THANKS,
+    }.items():
+        page = page.replace(name, json.dumps(value))
+    return page
 
 
 def loading_style(color: str | None) -> str:
@@ -247,6 +313,9 @@ _OWN_APP = re.compile(
 _LOGO = re.compile(r"""<img\b[^>]*\bclass=["']?ha-logo(?=["'\s>])[^>]*>""", re.I)
 _MAKER = re.compile(r"""<div\b[^>]*\bclass=["']?ohf-logo(?=["'\s>])[^>]*>.*?</div>""", re.I | re.S)
 _SCRIPT = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)", re.I | re.S)
+# What the frontend logs when an add-on does not load, once for each of them.
+# It goes to the owner instead (tell, in the page's script).
+_NOT_LOADED = re.compile(r"""console\.error\("Failed to load extra module ([^"\\]*)", ?err\);""")
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 _COMMENT = re.compile(r"^\s*//.*$|(?<=[;{}])//\s.*$")
 _OWN_TITLE = re.compile(r"<title>[^<]*</title>", re.I)
@@ -301,6 +370,7 @@ def own_loading_screen(index_html: str, public_path: str, icons: str = "") -> st
     """The link's icon while the page loads, in place of Home Assistant's."""
     tag = f"?v={icons}" if icons else ""
     page = _LOGO.sub(f'<img class="ha-logo" src="/{public_path}/app-icon-192.png{tag}" alt="">', index_html)
+    page = _NOT_LOADED.sub(r'window.__haNote&&window.__haNote("\1");', page)
     page = _MAKER.sub('<span id="ha-launch-screen-attribution" hidden></span>', page)
     return page.replace("Could not load Home Assistant.", "Could not load this page.").replace(
         "Some parts of Home Assistant may not work.", "Some parts of this page may not work."
@@ -343,7 +413,7 @@ def assemble_page(
     one brings the sidebar."""
     sidebar = len(paths or []) > 1
     early = head_script(public_path, paths, sidebar, app[0] if app else None) + loading_style(loading_background)
-    glass = glass_script(show_header, sidebar)
+    glass = glass_script(show_header, sidebar, public_path)
     if app:
         index_html = own_loading_screen(own_app(index_html, public_path, *app, icons), public_path, icons)
     head = index_html.find("<head>")

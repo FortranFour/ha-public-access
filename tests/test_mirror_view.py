@@ -674,7 +674,7 @@ def test_every_refused_request_is_counted_for_the_owner():
 
 
 def test_the_page_reports_its_own_errors_and_nothing_is_forwarded():
-    session, wire = _ask(type="public_access/page_error", kind="rejection", view="/solar/controls",
+    session, wire = _ask(type="public_access/note", kind="rejection", view="/solar/controls",
                          text="TypeError: x is undefined | at card.js:1" + "y" * 2000)
     assert not wire.forwarded and wire.answers[0]["success"] is True
     assert len(session.page_errors) == 1
