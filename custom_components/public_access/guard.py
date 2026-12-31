@@ -3,12 +3,40 @@
 from __future__ import annotations
 
 from collections import Counter
+import hmac
 from ipaddress import ip_address, ip_network
 
 from aiohttp import web
 from aiohttp.hdrs import X_FORWARDED_FOR
 
 CF_CONNECTING_IP = "CF-Connecting-IP"
+# What the owner's own front (a Cloudflare Worker) sends along: the link's key,
+# and the address of the visitor it is asking for.
+FRONT_KEY_HEADER = "X-Public-Access-Key"
+FRONT_VISITOR_HEADER = "X-Public-Access-Visitor"
+# A key shorter than this is taken for none.
+FRONT_KEY_MIN = 24
+
+
+def front_visitor(request: web.Request, key: str | None) -> str | None:
+    """The visitor named by the owner's own front, if it proves to be that.
+
+    A Cloudflare Worker that fetches this page from another domain arrives from
+    one fixed address, whoever it asks for, and Cloudflare lets it say no more
+    in CF-Connecting-IP. All visitors would then share one visitor's limits. So
+    the Worker names the visitor in a header of its own, believed only together
+    with the link's key: anyone else could otherwise claim a fresh address with
+    every request and escape the limits.
+    """
+    if not key or len(key) < FRONT_KEY_MIN:
+        return None
+    given = request.headers.get(FRONT_KEY_HEADER, "")
+    if not hmac.compare_digest(given.encode("utf-8", "replace"), key.encode()):
+        return None
+    try:
+        return str(ip_address(request.headers.get(FRONT_VISITOR_HEADER, "").strip()))
+    except ValueError:
+        return None
 
 
 def proxy_not_trusted(request: web.Request) -> str | None:
@@ -87,19 +115,23 @@ class SessionLimiter:
             del self._clients[key]
 
 
-def visitor_address(request: web.Request) -> str | None:
+def visitor_address(request: web.Request, front_key: str | None = None) -> str | None:
     """The visitor's own address, with no proxy settings needed in Home Assistant.
 
     Caps and rate limits must count visitors, not the proxy they share. Home
     Assistant only resolves the real address when every proxy in front of it is
     listed in its trusted proxies, which few owners set up. So:
 
+    * a request with the link's key comes from the owner's own front, which
+      names the visitor (``front_visitor``);
     * a connection from Cloudflare carries the visitor in CF-Connecting-IP,
       which Cloudflare sets itself and a visitor cannot forge through it;
     * a connection from the owner's own network is their reverse proxy (NPM):
       the last X-Forwarded-For entry is the address it saw, and when that is
       Cloudflare, CF-Connecting-IP again names the visitor.
     """
+    if (named := front_visitor(request, front_key)) is not None:
+        return named
     remote = request.remote
     if remote is None:
         return None
@@ -124,8 +156,10 @@ def _is_private(address: str) -> bool:
     return ip.is_private or ip.is_loopback
 
 
-def visitor_source(request: web.Request) -> str:
+def visitor_source(request: web.Request, front_key: str | None = None) -> str:
     """Which rule of visitor_address applied, for diagnostics."""
+    if front_visitor(request, front_key) is not None:
+        return "own_front"
     remote = request.remote or ""
     if _is_cloudflare(remote):
         return "cloudflare"

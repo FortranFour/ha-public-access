@@ -103,7 +103,8 @@
           "frigate_ui_user": "Frigate user that visitors look as",
           "frigate_ui_password": "That user's password",
           "no_expiry": "Remove the time limit",
-          "used_addons": "Load only the card add-ons this link uses"
+          "used_addons": "Load only the card add-ons this link uses",
+          "front_key": "Key for a Cloudflare Worker of yours"
         },
         "data_description": {
           "support_views": "For cards that reuse something from another tab: reference cards, popups, a 3D floor plan whose popups show cards kept elsewhere. A supporting view has no tab, but a visitor who looks for it can read it, so it must hold nothing private.",
@@ -120,7 +121,8 @@
           "frigate_ui_url": "Not the address the Frigate integration uses: on port 5000 Frigate treats everyone as administrator. Usually https, same host, port 8971.",
           "frigate_ui_user": "Make it in Frigate (Settings → Users) with a role limited to the cameras to show. Never an administrator. What that role may see is what visitors see; if it can see a camera this link does not publish, the Frigate panel shows nothing.",
           "no_expiry": "The link then lasts until you switch it off. Overrides the two fields above.",
-          "used_addons": "Off: as Home Assistant does, every visitor downloads every custom card you have installed. On: only those the published views use, so the page opens faster and names less. If a card is missing, switch it off."
+          "used_addons": "Off: as Home Assistant does, every visitor downloads every custom card you have installed. On: only those the published views use, so the page opens faster and names less. If a card is missing, switch it off.",
+          "front_key": "Only if this page is served through your own Cloudflare Worker: copy this key into the Worker's secret PUBLIC_ACCESS_KEY, then submit this form. It lets the Worker tell visitors apart. Otherwise ignore it."
         }
       },
       "more_views": {
@@ -144,7 +146,8 @@
       "frigate_cannot_connect": "Frigate could not be reached at that address (expected: https, port 8971).",
       "frigate_invalid_auth": "Frigate did not accept that user name and password.",
       "frigate_is_admin": "That Frigate account is an administrator. Use one with a role limited to the cameras to show.",
-      "frigate_cameras_beyond": "That Frigate account can see cameras this link does not publish. A notification in Home Assistant names them. Tick them under 'Frigate cameras visitors may browse', or limit the account's role in Frigate."
+      "frigate_cameras_beyond": "That Frigate account can see cameras this link does not publish. A notification in Home Assistant names them. Tick them under 'Frigate cameras visitors may browse', or limit the account's role in Frigate.",
+      "front_key_short": "Use at least 24 plain letters, digits or signs, or leave it empty."
     }
   },
   "issues": {

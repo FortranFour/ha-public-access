@@ -26,9 +26,10 @@ async def async_get_config_entry_diagnostics(
     return {
         "public_path": options.get(CONF_PUBLIC_PATH),
         # A license key saved by a version before 0.5 is left out.
-        # ... and so is the password of the Frigate account for visitors.
+        # ... and the password of the Frigate account and the front's key only
+        # show that they are set.
         "options": {
-            k: ("(set)" if k == "frigate_ui_password" and v else v)
+            k: ("(set)" if k in ("frigate_ui_password", "front_key") and v else v)
             for k, v in options.items()
             if k not in ("license_key", "license_server")
         },

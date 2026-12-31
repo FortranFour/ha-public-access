@@ -424,7 +424,7 @@ async def _serve_socket(
 ) -> web.StreamResponse:
     """One of Frigate's sockets, with only reading passed on from the visitor."""
     coordinator = view._coordinator  # noqa: SLF001
-    visitor = guard.visitor_address(request)
+    visitor = view.visitor(request)
     if not view._streams.acquire(visitor):  # noqa: SLF001
         return web.Response(text="503: Too many streams", status=503, headers={"Retry-After": "30"})
     upstream = None
