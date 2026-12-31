@@ -35,6 +35,8 @@ CONF_ENABLED: Final = "enabled"
 CONF_NOINDEX: Final = "noindex"
 CONF_CACHE_SECONDS: Final = "cache_seconds"
 CONF_FRAME_ANCESTORS: Final = "frame_ancestors"
+# Shared with a front of the owner's own (a Cloudflare Worker) that names visitors.
+CONF_FRONT_KEY: Final = "front_key"
 CONF_LOADING_BACKGROUND: Final = "loading_background"
 CONF_USED_ADDONS: Final = "used_addons"  # load only the card add-ons the link uses
 

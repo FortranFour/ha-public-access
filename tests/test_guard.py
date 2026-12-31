@@ -100,3 +100,56 @@ def test_trusted_setup_keeps_home_assistants_answer():
     from custom_components.public_access.guard import visitor_address
 
     assert visitor_address(_cf_request("203.0.113.7", "203.0.113.7, 172.69.9.16", "203.0.113.7")) == "203.0.113.7"
+
+
+KEY = "k" * 32
+
+
+def _front_request(key=None, visitor=None, remote="2a06:98c0:3600::103"):
+    headers = {"CF-Connecting-IP": "2a06:98c0:3600::103"}
+    if key is not None:
+        headers["X-Public-Access-Key"] = key
+    if visitor is not None:
+        headers["X-Public-Access-Visitor"] = visitor
+    return make_mocked_request("GET", "/public_solar", headers=headers).clone(remote=remote)
+
+
+def test_own_front_with_the_key_names_the_visitor():
+    from custom_components.public_access.guard import visitor_address, visitor_source
+
+    for remote in ("2a06:98c0:3600::103", "127.0.0.1", "198.51.100.9"):
+        request = _front_request(KEY, "203.0.113.7", remote)
+        assert visitor_address(request, KEY) == "203.0.113.7"
+        assert visitor_source(request, KEY) == "own_front"
+    assert visitor_address(_front_request(KEY, "2001:db8::1"), KEY) == "2001:db8::1"
+
+
+@pytest.mark.parametrize(
+    ("sent", "visitor", "stored"),
+    [
+        (None, "203.0.113.7", KEY),  # no key
+        ("wrong" * 8, "203.0.113.7", KEY),
+        ("\u00e9" * 32, "203.0.113.7", KEY),
+        ("", "203.0.113.7", ""),  # none set: an empty key opens nothing
+        ("", "203.0.113.7", None),
+        ("short", "203.0.113.7", "short"),
+        (KEY, "not an address", KEY),
+        (KEY, None, KEY),
+    ],
+)
+def test_a_named_visitor_is_not_believed_otherwise(sent, visitor, stored):
+    from custom_components.public_access.guard import visitor_address, visitor_source
+
+    request = _front_request(sent, visitor)
+    assert visitor_address(request, stored) == "2a06:98c0:3600::103"
+    assert visitor_source(request, stored) == "cloudflare"
+
+
+def test_visitors_behind_one_front_have_a_cap_each():
+    from custom_components.public_access.guard import visitor_address
+
+    limiter = SessionLimiter(total=65, per_client=4)
+    for n in range(1, 11):
+        for _ in range(4):
+            assert limiter.acquire(visitor_address(_front_request(KEY, f"203.0.113.{n}"), KEY))
+    assert not limiter.acquire(visitor_address(_front_request(KEY, "203.0.113.1"), KEY))

@@ -36,6 +36,7 @@ from .const import (
     CONF_ENERGY,
     CONF_EXPIRES_AT,
     CONF_FRAME_ANCESTORS,
+    CONF_FRONT_KEY,
     CONF_FRIGATE_CAMERAS,
     CONF_FRIGATE_UI,
     CONF_FRIGATE_UI_PASSWORD,
@@ -68,6 +69,7 @@ FRIGATE_UI_READY = True
 PATH_PATTERN = re.compile(r"^[a-z0-9_]{2,48}$")
 COLOR_PATTERN = re.compile(r"^#(?:[0-9a-f]{3}|[0-9a-f]{6})$")
 
+from .guard import FRONT_KEY_MIN  # noqa: E402
 from .sanitize import FIRST_VIEW, configured_views, sub_path  # noqa: E402
 
 
@@ -157,6 +159,11 @@ def random_path() -> str:
     """An address nobody can guess, for a link handed to one person."""
     alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
     return "".join(secrets.choice(alphabet) for _ in range(12))
+
+
+def random_key() -> str:
+    """A key to share with the owner's own front (see guard.front_visitor)."""
+    return secrets.token_urlsafe(32)
 
 
 def entry_title(name: str | None, path: str) -> str:
@@ -599,6 +606,9 @@ class PublicAccessOptionsFlow(_MoreViews, OptionsFlow):
             color = (user_input.get(CONF_LOADING_BACKGROUND) or "").strip().lower()
             if color and not COLOR_PATTERN.match(color):
                 errors[CONF_LOADING_BACKGROUND] = "invalid_color"
+            front_key = (user_input.get(CONF_FRONT_KEY) or "").strip()
+            if front_key and (len(front_key) < FRONT_KEY_MIN or not front_key.isascii()):
+                errors[CONF_FRONT_KEY] = "front_key_short"
             chosen = _stored_views(user_input.get(CONF_VIEWS))
             if not chosen:
                 errors[CONF_VIEWS] = "no_views"
@@ -607,6 +617,7 @@ class PublicAccessOptionsFlow(_MoreViews, OptionsFlow):
                 self._saved = {
                     **{k: v for k, v in user_input.items() if k not in (CONF_VALID_FOR, CONF_NO_EXPIRY)},
                     CONF_LOADING_BACKGROUND: color,
+                    CONF_FRONT_KEY: front_key,
                     CONF_PUBLIC_PATH: path,
                     CONF_VIEWS: chosen,
                     CONF_SUPPORT_VIEWS: support,
@@ -720,6 +731,19 @@ class PublicAccessOptionsFlow(_MoreViews, OptionsFlow):
             vol.Optional(
                 CONF_LOADING_BACKGROUND,
                 description={"suggested_value": current.get(CONF_LOADING_BACKGROUND) or ""},
+            )
+        ] = str
+        # A key is ready to copy; it does nothing until a front sends it.
+        fields[
+            vol.Optional(
+                CONF_FRONT_KEY,
+                # After an error elsewhere in the form: the same key, which may
+                # have been copied already.
+                description={
+                    "suggested_value": (user_input or {}).get(CONF_FRONT_KEY)
+                    or current.get(CONF_FRONT_KEY)
+                    or random_key()
+                },
             )
         ] = str
         return self.async_show_form(

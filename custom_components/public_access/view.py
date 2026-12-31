@@ -35,6 +35,7 @@ from .const import (
     CONF_CACHE_SECONDS,
     CONF_ENABLED,
     CONF_FRAME_ANCESTORS,
+    CONF_FRONT_KEY,
     CONF_LOADING_BACKGROUND,
     CONF_NOINDEX,
     DEFAULT_CACHE_SECONDS,
@@ -114,6 +115,10 @@ class PublicDashboardView(HomeAssistantView):
 
     # -- helpers ---------------------------------------------------------------
 
+    def visitor(self, request: web.Request) -> str | None:
+        """The visitor's own address, which the caps and limits count by."""
+        return guard.visitor_address(request, self._options.get(CONF_FRONT_KEY))
+
     @property
     def _options(self) -> dict[str, Any]:
         return self._coordinator.options
@@ -157,7 +162,7 @@ class PublicDashboardView(HomeAssistantView):
     def _note_visit(self, request: web.Request, visitor: str | None) -> None:
         """Note how the visitor was told apart, for diagnostics; no action needed."""
         self.last_visit = {
-            "source": guard.visitor_source(request),
+            "source": guard.visitor_source(request, self._options.get(CONF_FRONT_KEY)),
             "home_assistant_resolved_proxy": guard.proxy_not_trusted(request) is None,
         }
         _LOGGER.debug(
@@ -178,7 +183,7 @@ class PublicDashboardView(HomeAssistantView):
             # address that is none of its panels.
             return web.Response(text="404: Not Found", status=404)
 
-        visitor = guard.visitor_address(request)
+        visitor = self.visitor(request)
         self._note_visit(request, visitor)
 
         route = extra.strip("/")
@@ -317,7 +322,7 @@ class PublicDashboardView(HomeAssistantView):
 
         from . import mirror
 
-        visitor = guard.visitor_address(request)
+        visitor = self.visitor(request)
         if request.headers.get("Upgrade", "").lower() != "websocket":
             response = self._json({"message": "Not found"}, status=404)
             response.headers["Cache-Control"] = "no-store"
