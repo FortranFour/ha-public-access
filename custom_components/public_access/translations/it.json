@@ -102,7 +102,8 @@
           "frigate_ui_url": "Indirizzo di Frigate per l'accesso (porta 8971)",
           "frigate_ui_user": "Utente Frigate con cui guardano i visitatori",
           "frigate_ui_password": "Password di quell'utente",
-          "no_expiry": "Rimuovi il limite di tempo"
+          "no_expiry": "Rimuovi il limite di tempo",
+          "used_addons": "Carica solo i componenti aggiuntivi usati dalle card di questo link"
         },
         "data_description": {
           "support_views": "Per le card che riusano qualcosa da un'altra scheda: card di riferimento, popup, una planimetria 3D i cui popup mostrano card tenute altrove. Una vista di supporto non ha una scheda, ma un visitatore che la cerca può leggerla: non deve contenere nulla di privato.",
@@ -118,7 +119,8 @@
           "more_dashboards": "Ognuna è mostrata per intero, a meno che tu non ne scelga le viste nel passaggio successivo.",
           "frigate_ui_url": "Non l'indirizzo usato dall'integrazione Frigate: sulla porta 5000 Frigate tratta chiunque come amministratore. Di solito https, stesso host, porta 8971.",
           "frigate_ui_user": "Crealo in Frigate (Impostazioni → Utenti) con un ruolo limitato alle telecamere da mostrare. Mai un amministratore. Ciò che quel ruolo può vedere è ciò che vedono i visitatori; se può vedere una telecamera che questo link non pubblica, il pannello Frigate non mostra nulla.",
-          "no_expiry": "Il link dura allora finché non lo disattivi. Ha la precedenza sui due campi qui sopra."
+          "no_expiry": "Il link dura allora finché non lo disattivi. Ha la precedenza sui due campi qui sopra.",
+          "used_addons": "Disattivato: come fa Home Assistant, ogni visitatore scarica tutte le card personalizzate installate. Attivo: solo quelle usate dalle viste pubblicate, così la pagina si apre prima e nomina meno cose. Se manca una card, disattivalo."
         }
       },
       "more_views": {

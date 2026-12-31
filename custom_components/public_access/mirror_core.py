@@ -38,7 +38,9 @@ HEX_COLOR = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 # -- the page --------------------------------------------------------------------
 
 
-def head_script(public_path: str, paths: list[str] | None = None, sidebar: bool = False) -> str:
+def head_script(
+    public_path: str, paths: list[str] | None = None, sidebar: bool = False, name: str | None = None
+) -> str:
     """Runs before the frontend: fake credentials, and a websocket that comes here.
 
     The public page shares its origin with the owner's Home Assistant, and so
@@ -106,7 +108,23 @@ def head_script(public_path: str, paths: list[str] | None = None, sidebar: bool 
         "return true;}catch(e){return false;}}"
         "['pushState','replaceState'].forEach(function(n){var o=history[n];"
         "history[n]=function(d,t,u){if(stay(u))return;return o.apply(this,arguments);};});"
-        "})();</script>"
+        + _title_script(name)
+        + "})();</script>"
+    )
+
+
+def _title_script(name: str | None) -> str:
+    """The frontend puts its own name behind every title it sets, and that is
+    what a bookmark is called. The title stays the link's."""
+    if not name:
+        return ""
+    label = json.dumps(name).replace("<", "\\u003c")
+    return (
+        "var T=Object.getOwnPropertyDescriptor(Document.prototype,'title');"
+        "if(T&&T.set)Object.defineProperty(document,'title',{configurable:true,"
+        "get:function(){return T.get.call(document);},"
+        "set:function(v){v=String(v).replace(/\\s*[\\u2013\\u2014-]?\\s*\\u0048ome Assistant\\s*$/,'');"
+        f"T.set.call(document,v||{label});}}}});"
     )
 
 
@@ -224,6 +242,13 @@ _OWN_APP = re.compile(
     r"""|application-name|msapplication-config)(?=["'\s>])[^>]*>""",
     re.I,
 )
+# The frontend's loading screen: its logo, and whose project it is. The name's
+# element stays, empty and hidden, for the script that fills it in.
+_LOGO = re.compile(r"""<img\b[^>]*\bclass=["']?ha-logo(?=["'\s>])[^>]*>""", re.I)
+_MAKER = re.compile(r"""<div\b[^>]*\bclass=["']?ohf-logo(?=["'\s>])[^>]*>.*?</div>""", re.I | re.S)
+_SCRIPT = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)", re.I | re.S)
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_COMMENT = re.compile(r"^\s*//.*$|(?<=[;{}])//\s.*$")
 _OWN_TITLE = re.compile(r"<title>[^<]*</title>", re.I)
 APP_MANIFEST = "app.webmanifest"
 
@@ -272,6 +297,36 @@ def own_app(index_html: str, public_path: str, name: str, short_name: str, icons
     ) + rest
 
 
+def own_loading_screen(index_html: str, public_path: str, icons: str = "") -> str:
+    """The link's icon while the page loads, in place of Home Assistant's."""
+    tag = f"?v={icons}" if icons else ""
+    page = _LOGO.sub(f'<img class="ha-logo" src="/{public_path}/app-icon-192.png{tag}" alt="">', index_html)
+    page = _MAKER.sub('<span id="ha-launch-screen-attribution" hidden></span>', page)
+    return page.replace("Could not load Home Assistant.", "Could not load this page.").replace(
+        "Some parts of Home Assistant may not work.", "Some parts of this page may not work."
+    )
+
+
+def without_comments(page: str) -> str:
+    """The page without the notes in it. In a script only whole lines, and what
+    follows the end of a statement, and never in a long line: those are
+    minified code, where // may be part of an address or a pattern."""
+
+    def script(match: re.Match[str]) -> str:
+        lines = [
+            _COMMENT.sub("", line).rstrip() if len(line) < 400 else line
+            for line in match.group(2).split("\n")
+        ]
+        body = "\n".join(line for line in lines if line.strip() or len(lines) == 1)
+        return match.group(1) + body + match.group(3)
+
+    out, at = [], 0
+    for match in _SCRIPT.finditer(page):
+        out += [_HTML_COMMENT.sub("", page[at:match.start()]), script(match)]
+        at = match.end()
+    return "".join(out) + _HTML_COMMENT.sub("", page[at:])
+
+
 def assemble_page(
     index_html: str,
     public_path: str,
@@ -287,15 +342,20 @@ def assemble_page(
     ``paths`` are the public addresses of every panel of the link; more than
     one brings the sidebar."""
     sidebar = len(paths or []) > 1
-    early = head_script(public_path, paths, sidebar) + loading_style(loading_background)
+    early = head_script(public_path, paths, sidebar, app[0] if app else None) + loading_style(loading_background)
     glass = glass_script(show_header, sidebar)
     if app:
-        index_html = own_app(index_html, public_path, *app, icons)
+        index_html = own_loading_screen(own_app(index_html, public_path, *app, icons), public_path, icons)
     head = index_html.find("<head>")
     if head < 0:
-        return early + index_html + glass
+        return without_comments(early + index_html + glass)
     insert = head + len("<head>")
-    return index_html[:insert] + early + index_html[insert:] + glass
+    # Inside the page, not after its end.
+    end = index_html.rfind("</body>")
+    end = end if end >= insert else len(index_html)
+    return without_comments(
+        index_html[:insert] + early + index_html[insert:end] + glass.strip() + index_html[end:]
+    )
 
 
 # -- a visitor's connection --------------------------------------------------------

@@ -1,0 +1,95 @@
+"""What a visitor's page says about itself: no notes, the link's own name."""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+_ROOT = Path(__file__).parents[1] / "custom_components" / "public_access"
+_SPEC = importlib.util.spec_from_file_location("mirror_core_source", _ROOT / "mirror_core.py")
+core = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(core)
+
+LONG = 'var a=[' + '"x",' * 120 + '1];var r=new RegExp("[a-z]+://[^\\\\s]+");// kept'
+INDEX = (
+    "<!DOCTYPE html><html><head><title>Home Assistant</title></head><body>"
+    '<div id="ha-launch-screen"><img class="ha-logo" src="/static/images/logo.svg" alt="Home Assistant">'
+    '<div id="ha-launch-screen-info-box"></div><div class="ohf-logo"><span id="ha-launch-screen-attribution">'
+    'A project from the</span><picture><img src="/static/images/open-home-foundation.svg" alt="Open Home Foundation">'
+    "</picture></div></div><!-- a note --><home-assistant></home-assistant>"
+    '<script>e.textContent="Could not load Home Assistant. Please refresh";</script>'
+    f"<script>{LONG}</script>"
+    "<script>// The app entry calls this\n        // element registry\n"
+    '        window.f = function () {// Caught, or not.\n import("/a.js?v=1").catch(function (e) {\n'
+    '   console.error("https://x // y", e);\n });// Caught.\n};</script></body></html>'
+)
+
+
+def _page(**kw):
+    return core.assemble_page(INDEX, "elm", app=("Elm <b>", "Elm"), icons="1", **kw)
+
+
+def _scripts(page):
+    return re.findall(r"<script[^>]*>(.*?)</script>", page, re.S)
+
+
+def test_no_notes_are_left():
+    page = _page()
+    assert "<!--" not in page
+    for script in _scripts(page):
+        for line in script.split("\n"):
+            assert not line.lstrip().startswith("//"), line
+    for note in ("Cosmetic", "Caught", "app entry", "element registry", "server-side"):
+        assert note not in page, note
+
+
+def test_code_that_looks_like_a_note_stays():
+    page = _page()
+    assert LONG in page
+    assert '"https://x // y"' in page
+
+
+def test_everything_is_inside_the_page():
+    page = _page()
+    assert page.endswith("</body></html>") and page.count("</body>") == 1
+
+
+def test_the_loading_screen_is_the_links():
+    page = _page()
+    assert 'class="ha-logo" src="/elm/app-icon-192.png?v=1" alt=""' in page
+    assert "open-home-foundation" not in page and "A project from" not in page
+    assert 'id="ha-launch-screen-attribution"' in page and 'id="ha-launch-screen-info-box"' in page
+    assert "Could not load this page." in page
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_the_scripts_run_and_the_title_stays(tmp_path):
+    page = _page(show_header=True)
+    for i, script in enumerate(_scripts(page)):
+        file = tmp_path / f"{i}.js"
+        file.write_text(script, encoding="utf-8")
+        done = subprocess.run(["node", "--check", str(file)], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+    run = tmp_path / "run.js"
+    run.write_text(
+        "class Document{get title(){return this._t}set title(v){this._t=v}};global.Document=Document;"
+        "global.document=new Document();class Storage{getItem(){return null}setItem(){}removeItem(){}};"
+        "global.Storage=Storage;global.location={origin:'https://h',href:'https://h/elm'};"
+        "global.window={localStorage:new Storage(),WebSocket:function(){},fetch(){}};"
+        "global.history={pushState(){},replaceState(){}};\n"
+        + _scripts(page)[0]
+        + "\nconst o=[];for(const v of ['Elm \\u2013 Home Assistant','Home Assistant','Tides - Home Assistant','Tides'])"
+        "{document.title=v;o.push(document.title)}console.log(o.join('|'))",
+        encoding="utf-8",
+    )
+    done = subprocess.run(["node", str(run)], capture_output=True, text=True)
+    assert done.stdout.strip() == "Elm|Elm <b>|Tides|Tides", done.stderr
+
+
+def test_without_a_name_nothing_touches_the_title():
+    assert "Object.defineProperty(document,'title'" not in core.assemble_page(INDEX, "elm")

@@ -292,6 +292,11 @@ QUIET_TYPES: dict[str, Any] = {
     "persistent_notification/subscribe": None,
     "repairs/list_issues": {"issues": []},
     "uix/log": None,  # a card's note for the owner's log: dropped
+    # Asked by add-ons on every page they are loaded in, and no visitor's
+    # business: Browser Mod registering the browser, and a remote card looking
+    # through the integrations. Taken, and nothing ever comes of it.
+    "browser_mod/connect": None,
+    "config_entries/subscribe": None,
     # Which integrations are still starting, for the frontend's "starting up"
     # note. A visitor is told nothing; the request is simply taken.
     "subscribe_bootstrap_integrations": None,
@@ -556,6 +561,12 @@ class MirrorSession:
                 # Asked for published entities only; checked again on the way
                 # back, against what is published now.
                 message["result"] = {k: v for k, v in result.items() if self._entity_allowed(k)}
+            elif kind == "lovelace/resources" and isinstance(result, list):
+                wanted = getattr(self._notes, "addon_wanted", None)
+                if wanted is not None:
+                    message["result"] = [
+                        r for r in result if not isinstance(r, dict) or wanted(r.get("url"))
+                    ]
             elif kind == "get_panels" and isinstance(result, dict):
                 message["result"] = self._panels(result)
             elif kind == "lovelace/config" and isinstance(result, dict):
@@ -866,7 +877,9 @@ class MirrorSession:
             or (kind == "call_service" and msg.get("domain") == "system_log")
         ):
             result = QUIET_TYPES.get(kind)
-            if isinstance(kind, str) and (kind.endswith("/subscribe") or kind.startswith("subscribe_")):
+            if isinstance(kind, str) and (
+                kind.endswith(("/subscribe", "/connect")) or kind.startswith("subscribe_")
+            ):
                 # Remembered, so that cancelling it later is answered here too
                 # instead of reaching Home Assistant, which never heard of it.
                 self._core.silent_subscription(msg_id)
@@ -1243,6 +1256,7 @@ async def async_render_page(
     show_header: bool = False,
     paths: list[str] | None = None,
     app: tuple[str, str] | None = None,
+    addon_wanted: Callable[[Any], bool] | None = None,
 ) -> str | None:
     """Home Assistant's own index page, with the page scripts put in place."""
     from homeassistant.components import frontend
@@ -1264,7 +1278,10 @@ async def async_render_page(
     template = view._template_cache or await hass.async_add_executor_job(view.get_template)  # noqa: SLF001
     html = template.render(
         theme_color=frontend.MANIFEST_JSON["theme_color"],
-        extra_modules=hass.data[frontend.DATA_EXTRA_MODULE_URL].urls,
+        extra_modules=[
+            url for url in hass.data[frontend.DATA_EXTRA_MODULE_URL].urls
+            if addon_wanted is None or addon_wanted(url)
+        ],
         extra_js_es5=hass.data[frontend.DATA_EXTRA_JS_URL_ES5].urls,
     )
     return core.assemble_page(

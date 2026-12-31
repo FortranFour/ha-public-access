@@ -102,7 +102,8 @@
           "frigate_ui_url": "Frigate's address for signing in (its port 8971)",
           "frigate_ui_user": "Frigate user that visitors look as",
           "frigate_ui_password": "That user's password",
-          "no_expiry": "Remove the time limit"
+          "no_expiry": "Remove the time limit",
+          "used_addons": "Load only the card add-ons this link uses"
         },
         "data_description": {
           "support_views": "For cards that reuse something from another tab: reference cards, popups, a 3D floor plan whose popups show cards kept elsewhere. A supporting view has no tab, but a visitor who looks for it can read it, so it must hold nothing private.",
@@ -118,7 +119,8 @@
           "more_dashboards": "Each is shown whole unless you choose its views in the next step.",
           "frigate_ui_url": "Not the address the Frigate integration uses: on port 5000 Frigate treats everyone as administrator. Usually https, same host, port 8971.",
           "frigate_ui_user": "Make it in Frigate (Settings → Users) with a role limited to the cameras to show. Never an administrator. What that role may see is what visitors see; if it can see a camera this link does not publish, the Frigate panel shows nothing.",
-          "no_expiry": "The link then lasts until you switch it off. Overrides the two fields above."
+          "no_expiry": "The link then lasts until you switch it off. Overrides the two fields above.",
+          "used_addons": "Off: as Home Assistant does, every visitor downloads every custom card you have installed. On: only those the published views use, so the page opens faster and names less. If a card is missing, switch it off."
         }
       },
       "more_views": {

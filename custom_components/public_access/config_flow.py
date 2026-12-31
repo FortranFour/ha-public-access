@@ -49,6 +49,7 @@ from .const import (
     CONF_NOINDEX,
     CONF_PUBLIC_PATH,
     CONF_SHOW_TABS,
+    CONF_USED_ADDONS,
     CONF_SUPPORT_VIEWS,
     CONF_SHORT_NAME,
     CONF_TITLE,
@@ -693,6 +694,9 @@ class PublicAccessOptionsFlow(_MoreViews, OptionsFlow):
                 CONF_CAMERA_STREAMS, default=current.get(CONF_CAMERA_STREAMS, True)
             ): bool,
         }
+        fields[
+            vol.Required(CONF_USED_ADDONS, default=current.get(CONF_USED_ADDONS, False))
+        ] = bool
         # Offered only when the Frigate integration is there to ask.
         frigate = ha_data.frigate_instances(self.hass)
         chosen_cameras = [str(c) for c in current.get(CONF_FRIGATE_CAMERAS) or []]

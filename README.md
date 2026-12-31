@@ -87,6 +87,8 @@ A visitor can add a link to a phone's Home Screen: **Share → Add to Home Scree
 
 **An icon of your own.** To give one link its own icon, put PNG pictures in `config/www/public_access/<public path>/` (for a link at `/elm`, `config/www/public_access/elm/`) and reload that link under *Settings → Devices & services*. The names are `app-icon-48.png`, `app-icon-180.png` (iPhone), `app-icon-192.png`, `app-icon-512.png` and `app-icon-maskable-512.png` (Android; keep the subject within the middle 80%), each as many pixels wide and high as its name says. A name that is missing uses the shared picture, and updates leave the folder alone. Phones that already have the icon keep the old one until it is removed and added again.
 
+**The page's own name.** The browser tab, a bookmark and the loading screen carry the link's title and icon, not Home Assistant's, and the page's source has no comments in it. This is a matter of looks. Anyone who examines the page can still tell what it is made with, from its address and its file names.
+
 ## Options
 
 | Option | Default | What it does |
@@ -103,7 +105,8 @@ A visitor can add a link to a phone's Home Screen: **Share → Add to Home Scree
 | Let visitors start live camera streams | on | Off: cameras on published views show still pictures; no HLS or WebRTC stream is started for a visitor |
 | Frigate cameras visitors may browse | — | Adds cameras to the ones found on the published views (see below). Offered when the Frigate integration is installed |
 | Allowed embedding origins | — | Sites allowed to show the page in a frame |
-| Loading screen colour | — | A hex colour for Home Assistant's launch screen, for wall screens |
+| Loading screen colour | — | A hex colour for the loading screen, for wall screens |
+| Load only the card add-ons this link uses | off | Off: as in Home Assistant itself, a visitor's browser downloads every custom card you have installed. On: only those the published views use, which opens faster on a phone and names less. If no add-on can be found for some card, all of them are loaded and the log says which card it was |
 
 ## Cameras and Frigate
 
@@ -170,7 +173,7 @@ The password is stored with the link's settings in Home Assistant, like other in
 
 UIX sends its frontend its foundries and its Broker rules. A visitor gets the foundries the published views use, and the Broker rules as they are; both arrive with any `!secret` in them already filled in, so keep secrets out of those.
 
-What a visitor still learns besides the views: which integrations are loaded, the names of your areas, floors, labels and themes, your units, language and time zone, and the dashboard's resources (custom cards). Diagnostics (**Settings → Devices & services → Public Access → ⋮ → Download diagnostics**) list exactly which views, entities and Frigate cameras are open.
+What a visitor still learns besides the views: which integrations are loaded, the names of your areas, floors, labels and themes, your units, language and time zone, and the dashboard's resources (custom cards; with *Load only the card add-ons this link uses*, those the link uses). Diagnostics (**Settings → Devices & services → Public Access → ⋮ → Download diagnostics**) list exactly which views, entities and Frigate cameras are open.
 
 The [`tests/`](tests) folder holds the automated checks, among them that the integration contains no code able to write to Home Assistant, that a missing view publishes nothing rather than another view, that nothing is signed without asking the policy, and that a request's number is checked before anything is noted about it.
 

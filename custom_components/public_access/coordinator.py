@@ -34,6 +34,7 @@ from .const import (
     CONF_NAME,
     CONF_PUBLIC_PATH,
     CONF_SHOW_TABS,
+    CONF_USED_ADDONS,
     CONF_SUPPORT_VIEWS,
     CONF_SHORT_NAME,
     CONF_TITLE,
@@ -98,6 +99,10 @@ class PublicDashboardCoordinator:
         # Every socket open to a visitor of this link (the page's own, live
         # streams). Closed when the link is revoked, expires or changes.
         self.sockets: set[Any] = set()
+        # The add-ons this link's pages load (addons.py); None: all of them.
+        self._addons: frozenset[str] | None = None
+        self._addons_for: Any = None
+        self._strings: set[str] = set()
         # The link's way into Frigate's own interface (frigate_ui.FrigateUi),
         # made on first use.
         self.frigate_ui: Any = None
@@ -245,6 +250,41 @@ class PublicDashboardCoordinator:
         if len(self.panels) > 1:
             return True
         return bool(self.options.get(CONF_SHOW_TABS, True)) and len(self.published_views) > 1
+
+    def addon_wanted(self, url: Any) -> bool:
+        """Is this one of the add-ons the link's pages load?"""
+        return self._addons is None or not isinstance(url, str) or url in self._addons
+
+    async def async_addons(self) -> None:
+        """Work out which card add-ons the link's pages load, if the owner
+        asked for that. Kept until the cards or the add-ons change."""
+        if not self.options.get(CONF_USED_ADDONS):
+            self._addons = self._addons_for = None
+            return
+        from pathlib import Path
+
+        from . import addons
+
+        try:
+            await self.async_access()
+            urls = await ha_data.async_addon_urls(self.hass)
+            names, icons = addons.card_names(self._strings), addons.own_icons(self._strings)
+            key = (names, icons, tuple(urls))
+            if key == self._addons_for:
+                return
+            config = Path(self.hass.config.path())
+            self._addons, missing = await self.hass.async_add_executor_job(
+                addons.choose, urls, names, icons, lambda url: addons.files_for(config, url)
+            )
+            self._addons_for = key
+            if missing:
+                _LOGGER.warning(
+                    "/%s loads every card add-on: none was found for %s",
+                    self.public_path, ", ".join(missing),
+                )
+        except Exception:  # noqa: BLE001 - the page then loads them all
+            _LOGGER.debug("Could not work out which add-ons a link uses", exc_info=True)
+            self._addons = self._addons_for = None
 
     def note_refusal(self, what: str) -> None:
         """Remember something a visitor's page asked for and did not get."""
@@ -419,6 +459,7 @@ class PublicDashboardCoordinator:
             candidates |= in_foundries[2]
             strings |= collect_strings(used)
             conditions |= collect_conditions(used)
+        self._strings = strings
         # Entity ids inside templates count only if such an entity exists.
         entities |= {c for c in candidates if self.hass.states.get(c) is not None}
         # The energy settings are published with the Energy dashboard or an

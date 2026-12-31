@@ -166,6 +166,22 @@ async def async_list_publishable_dashboards(hass: HomeAssistant) -> list[dict[st
     return sorted(out, key=lambda item: item["url_path"])
 
 
+async def async_addon_urls(hass: HomeAssistant) -> list[str]:
+    """The addresses of every script a page is told to load for custom cards:
+    the dashboard resources, and what integrations add to every page."""
+    from homeassistant.components import frontend, lovelace
+
+    urls = [str(u) for u in hass.data[frontend.DATA_EXTRA_MODULE_URL].urls]
+    resources = getattr(hass.data.get(lovelace.DOMAIN), "resources", None)
+    if resources is not None:
+        if not getattr(resources, "loaded", True):
+            # As Home Assistant does when a page first asks for them.
+            await resources.async_load()
+            resources.loaded = True
+        urls += [str(r["url"]) for r in resources.async_items() if r.get("url")]
+    return urls
+
+
 async def async_load_dashboard_config(
     hass: HomeAssistant, url_path: str
 ) -> dict[str, Any] | None:

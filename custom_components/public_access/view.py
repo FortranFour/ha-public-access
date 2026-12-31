@@ -225,6 +225,7 @@ class PublicDashboardView(HomeAssistantView):
         from . import mirror
 
         coordinator = self._coordinator
+        await coordinator.async_addons()
         return await mirror.async_serve_websocket(
             self.hass,
             request,
@@ -434,6 +435,7 @@ class PublicDashboardView(HomeAssistantView):
             return response
         if route.startswith("api/"):
             return await self._serve_media(request, route)
+        await self._coordinator.async_addons()
         html = await mirror.async_render_page(
             self.hass,
             self.public_path,
@@ -441,6 +443,7 @@ class PublicDashboardView(HomeAssistantView):
             self._coordinator.show_header,
             [p.path for p in self._coordinator.panels],
             self._coordinator.app_names,
+            self._coordinator.addon_wanted,
         )
         if html is None:
             # Defensive: the frontend glue ships with the integration.
