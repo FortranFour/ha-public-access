@@ -205,6 +205,8 @@ Not supported: cards that pick their entities at run time from everything in Hom
 
 **Nothing to configure.** Public Access tells visitors apart by itself: behind Cloudflare it reads the visitor's address from the `CF-Connecting-IP` header that Cloudflare sets (and only when the connection really comes from Cloudflare), behind your own front server, such as Nginx Proxy Manager, from the address that server recorded.
 
+**Your own Cloudflare Worker is the exception.** A Worker that serves the page under a domain of yours by fetching it from another address (your Nabu Casa one, say) reaches Home Assistant from one fixed address for everybody, so all visitors would share one visitor's limits. Open the link's settings, copy the **Key for a Cloudflare Worker of yours**, submit the form, and store the key in the Worker as a secret. The Worker then sends two headers with each request: `X-Public-Access-Key`, the key, and `X-Public-Access-Visitor`, the `CF-Connecting-IP` it received. The address is believed only with the right key. Have the Worker remove both headers from what visitors send, and pass on only the paths the page needs.
+
 Live video is another matter: WebRTC needs a route from the visitor to your cameras or go2rtc that a web proxy does not provide, so through Cloudflare or Nabu Casa expect HLS or still pictures unless you have set that up for your own use already.
 
 ## Troubleshooting
