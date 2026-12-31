@@ -277,7 +277,12 @@ class PublicDashboardCoordinator:
                 addons.choose, urls, names, icons, lambda url: addons.files_for(config, url)
             )
             self._addons_for = key
-            if missing:
+            if missing and not self.hass.is_running:
+                # A page that was open during a restart comes back before every
+                # integration has put its cards in place. Looked at again at
+                # the next request; nothing to tell the owner yet.
+                self._addons_for = None
+            elif missing:
                 _LOGGER.warning(
                     "/%s loads every card add-on: none was found for %s",
                     self.public_path, ", ".join(missing),

@@ -74,3 +74,41 @@ def test_names_from_a_dashboard():
     strings = {"custom:stack-in-card", "mdi:wave", "phu:lamp", "see custom:not-this one", "https://a.b"}
     assert addons.card_names(strings) == {"stack-in-card"}
     assert addons.own_icons(strings) and not addons.own_icons({"mdi:wave", "sensor.a"})
+
+
+@pytest.mark.parametrize("running", [False, True])
+def test_the_owner_is_told_once_everything_has_started(monkeypatch, caplog, running):
+    """A page open during a restart comes back before some cards are in place."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from custom_components.public_access import addons as real, coordinator as module
+
+    listed = ["/other.js"]
+
+    async def urls(_hass):
+        return list(listed)
+
+    async def job(call, *args):
+        return call(*args)
+
+    async def access():
+        return None
+
+    monkeypatch.setattr(module.ha_data, "async_addon_urls", urls)
+    monkeypatch.setattr(real, "card_names", lambda _s: ("sea-card",))
+    monkeypatch.setattr(real, "own_icons", lambda _s: False)
+    monkeypatch.setattr(real, "choose", lambda found, names, icons, files: ({"/sea.js"}, []) if "/sea.js" in found else (None, ["sea-card"]))
+    hass = SimpleNamespace(is_running=running, config=SimpleNamespace(path=lambda: "/config"), async_add_executor_job=job)
+    link = SimpleNamespace(options={module.CONF_USED_ADDONS: True}, hass=hass, async_access=access, _strings=set(), public_path="sea", _addons=None, _addons_for=None)
+    work = lambda: asyncio.new_event_loop().run_until_complete(module.PublicDashboardCoordinator.async_addons(link))  # noqa: E731
+    work()
+    assert link._addons is None  # Everything is loaded meanwhile.
+    assert ("loads every card add-on" in caplog.text) is running
+    if not running:
+        hass.is_running = True
+        work()  # Still missing once started: now it is said.
+        assert "loads every card add-on" in caplog.text
+    listed.append("/sea.js")
+    work()
+    assert link._addons == {"/sea.js"}
