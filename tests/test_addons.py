@@ -82,6 +82,7 @@ def test_the_owner_is_told_once_everything_has_started(monkeypatch, caplog, runn
     import asyncio
     from types import SimpleNamespace
 
+    pytest.importorskip("homeassistant")
     from custom_components.public_access import addons as real, coordinator as module
 
     listed = ["/other.js"]
