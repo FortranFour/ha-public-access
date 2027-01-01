@@ -164,3 +164,46 @@ def test_a_page_handed_out_too_early_opens_once_more(tmp_path, starting, reloads
     n, asked = json.loads(done.stdout)
     assert n == reloads
     assert asked == (["/elm/healthz"] * 4 if starting else [])
+
+
+def _loading_screen(tmp_path, answers):
+    """What the loading screen says, answer by answer, and how often it opens."""
+    glass = core.glass_script(public_path="elm")
+    part = re.search(r"  var soon=null,away=false.*?\n  \},300\);\n", glass, re.S).group(0)
+    run = tmp_path / "run.js"
+    run.write_text(
+        "var E='error',now=1e6,n=0,tick,said=[],answers=" + json.dumps(answers) + """;
+        Date.now=function(){return now;};Math.random=function(){return 0;};
+        function El(){this.children=[];this.style={};this.own='';}
+        El.prototype={setAttribute:function(){},appendChild:function(c){this.children.push(c);},
+          get textContent(){return this.own+this.children.map(function(c){return c.textContent;}).join('');},
+          set textContent(v){this.own=v;},querySelector:function(){return own;}};
+        var own=new El();own.error=true;var screen=new El();
+        var document={getElementById:function(){return screen;},createElement:function(){return new El();}};
+        var location={reload:function(){n++;}};
+        global.setInterval=function(f){tick=f;return 1;};global.clearInterval=function(){};
+        global.setTimeout=function(f){f();};
+        global.fetch=function(){var a=answers.shift();
+          return a?Promise.resolve({ok:true,json:function(){return a;}}):Promise.reject(new Error('x'));};
+        """ + part + """
+        (async function(){while(answers.length){tick();await new Promise(setImmediate);
+          said.push([screen.children[0].children[0].textContent,n]);now+=11000;}
+          console.log(JSON.stringify(said));})();""",
+        encoding="utf-8",
+    )
+    done = subprocess.run(["node", str(run)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_a_full_page_says_so_and_opens_when_there_is_room(tmp_path):
+    def ok(full):
+        return {"status": "ok", "starting": False, "full": full}
+
+    assert _loading_screen(tmp_path, [ok("page"), ok("address"), ok("page"), ok("")]) == [
+        [core.FULL_TITLE, 0], [core.YOURS_TITLE, 0], [core.FULL_TITLE, 0], [core.FULL_TITLE, 1]]
+    # The server away is still an update, also after it was full, and it opens when back.
+    assert _loading_screen(tmp_path, [None, None, ok("")]) == [
+        [core.SOON_TITLE, 0], [core.SOON_TITLE, 0], [core.SOON_TITLE, 1]]
+    assert _loading_screen(tmp_path, [ok("page"), None, ok("")])[-2:] == [[core.SOON_TITLE, 0], [core.SOON_TITLE, 1]]

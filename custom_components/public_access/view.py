@@ -402,6 +402,8 @@ class PublicDashboardView(HomeAssistantView):
             return self._json({
                 "status": "ok", "path": self.public_path, "mode": "mirror",
                 "starting": self.hass.state is not CoreState.running,
+                # Whether the one who asks would be turned away, and why.
+                "full": self._sessions.full(self.visitor(request)),
             })
         if route == "app.webmanifest":
             response = web.Response(

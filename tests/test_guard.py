@@ -153,3 +153,16 @@ def test_visitors_behind_one_front_have_a_cap_each():
         for _ in range(4):
             assert limiter.acquire(visitor_address(_front_request(KEY, f"203.0.113.{n}"), KEY))
     assert not limiter.acquire(visitor_address(_front_request(KEY, "203.0.113.1"), KEY))
+
+
+def test_a_visitor_is_told_why_there_is_no_room():
+    limiter = SessionLimiter(total=3, per_client=2)
+    assert limiter.full("a") == limiter.full(None) == ""
+    limiter.acquire("a")
+    limiter.acquire("a")
+    assert limiter.full("a") == "address" and limiter.full("b") == ""
+    limiter.acquire("b")
+    assert limiter.full("a") == "address" and limiter.full("b") == limiter.full("c") == "page"
+    assert limiter.active == 3, "asking takes no place"
+    limiter.release("a")
+    assert limiter.full("a") == limiter.full("c") == ""

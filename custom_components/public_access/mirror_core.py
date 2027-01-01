@@ -225,7 +225,10 @@ GLASS_SCRIPT = r"""
   // reloads once a minute whether or not the server is there, which would
   // leave a visitor on a remote service's page about it: it is stopped, and
   // a reload is made only when the server is there to answer it.
-  var soon=null,away=false,asked=0,since=0;
+  // When every place is taken, that is what it says instead, and the page
+  // opens as soon as there is room.
+  var soon=null,away=false,asked=0,since=0,full='';
+  function say(title,text){var p=soon.children;p[0].textContent=title;p[1].textContent=text;}
   var wait=setInterval(function(){
     var screen=document.getElementById('ha-launch-screen');
     if(!screen){clearInterval(wait);return;}
@@ -236,13 +239,19 @@ GLASS_SCRIPT = r"""
       soon.style.cssText='max-width:340px;margin:24px 24px 0;text-align:center;line-height:1.5;font-size:16px';
       var a=document.createElement('p'),b=document.createElement('p');
       a.style.cssText='margin:0 0 8px;font-size:20px;font-weight:500';b.style.margin='0';
-      a.textContent=__SOON_TITLE__;b.textContent=__SOON_TEXT__;
       soon.appendChild(a);soon.appendChild(b);
       (own.parentNode||screen).appendChild(soon);}
-    if(Date.now()-asked<5000)return;
+    // No answer yet: nothing is said for a moment, and then the likeliest.
+    if(!soon.textContent&&Date.now()-since>4000)say(__SOON_TITLE__,__SOON_TEXT__);
+    if(Date.now()-asked<(full?10000:5000))return;
     asked=Date.now();
     fetch(__BASE__+'/healthz',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
-      if(!j||j.status!=='ok')away=true;else if(away||Date.now()-since>60000)location.reload();},function(){away=true;});
+      if(j&&j.status==='ok'&&j.full){full=j.full;away=false;
+        if(full==='address')say(__YOURS_TITLE__,__YOURS_TEXT__);else say(__FULL_TITLE__,__FULL_TEXT__);return;}
+      if(!j||j.status!=='ok')away=true;
+      else if(full){setTimeout(function(){location.reload();},Math.random()*2000);return;}
+      else if(away||Date.now()-since>60000){location.reload();return;}
+      say(__SOON_TITLE__,__SOON_TEXT__);},function(){away=true;full='';say(__SOON_TITLE__,__SOON_TEXT__);});
   },300);
   // A page handed out while the server was still starting lacks the cards that
   // were not in place yet, and would go without them for as long as it is
@@ -270,6 +279,16 @@ SOON_TEXT = (
 )
 SOON_SHORT = "A few improvements are going in. Back in just a moment!"
 THANKS = "All set. Thanks for your patience!"
+FULL_TITLE = "This page is full right now"
+FULL_TEXT = (
+    "As many people as it has room for are looking at it. "
+    "It will open by itself as soon as there is a place."
+)
+YOURS_TITLE = "Already open a few times"
+YOURS_TEXT = (
+    "This page is open on as many tabs and devices as one home may have at a time. "
+    "Close one of them, and it will open here by itself."
+)
 WAKING = "Just waking up. A few parts may take a moment to appear."
 
 
@@ -287,6 +306,10 @@ def glass_script(show_header: bool = False, sidebar: bool = False, public_path: 
         "__SOON_SHORT__": SOON_SHORT,
         "__THANKS__": THANKS,
         "__WAKING__": WAKING,
+        "__FULL_TITLE__": FULL_TITLE,
+        "__FULL_TEXT__": FULL_TEXT,
+        "__YOURS_TITLE__": YOURS_TITLE,
+        "__YOURS_TEXT__": YOURS_TEXT,
     }.items():
         page = page.replace(name, json.dumps(value))
     return page

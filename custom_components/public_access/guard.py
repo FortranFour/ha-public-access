@@ -101,9 +101,17 @@ class SessionLimiter:
     def active(self) -> int:
         return sum(self._clients.values())
 
+    def full(self, client: str | None) -> str:
+        """Why this visitor would be turned away now: "address" when it is
+        their own address that has as many pages open as it may, "page" when
+        everybody's places are taken, and "" when there is room."""
+        if self._clients.get(client or "unknown", 0) >= self._per_client:
+            return "address"
+        return "page" if self.active >= self._total else ""
+
     def acquire(self, client: str | None) -> bool:
         key = client or "unknown"
-        if self.active >= self._total or self._clients[key] >= self._per_client:
+        if self.full(client):
             return False
         self._clients[key] += 1
         return True

@@ -195,7 +195,7 @@ Not supported: cards that pick their entities at run time from everything in Hom
 
 | | |
 | --- | --- |
-| **Visitors at once** | Up to 65, and 4 per address; past that, new visitors are asked to retry |
+| **Visitors at once** | Up to 65, and 4 per address; past that, a new visitor reads that the page is full, or open too many times at their address, and it opens by itself when there is room |
 | **Requests** | 60 pages a minute per visitor address, and 600 pictures or clips |
 | **Live streams** | 24 at once per visitor address, 96 in all |
 | **Frigate's interface** | 3000 requests a minute per visitor address |
