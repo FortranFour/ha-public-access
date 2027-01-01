@@ -209,11 +209,15 @@ GLASS_SCRIPT = r"""
     if(!p||!p.message)return;
     var m=String(p.message.translationKey||p.message);
     if(p.duration===-1&&p.dismissable===false){p.message=__SOON_SHORT__;paused=true;}
+    // Up again, with parts of it still starting. The frontend keeps this up
+    // until the server reports that all of it runs, which a visitor is not
+    // sent: it goes by itself, and offers no look at what is being loaded.
+    else if(/startup_progress/.test(m)){p.message=__WAKING__;p.duration=8000;paused=false;}
     else if(/\x48ome Assistant|notification_toast\.started/.test(m)){
       // Thanks for waiting, to those who did.
       p.message=paused?__THANKS__:'';p.duration=paused?4000:0;paused=false;}
     else return;
-    delete p.action;
+    delete p.action;delete p.supportingText;
   }
   window.addEventListener('hass-notification',function(e){kindly(e.detail);},true);
   // ... and on a page being opened, what stands under the icon. It opens by
@@ -242,7 +246,7 @@ GLASS_SCRIPT = r"""
   },300);
   window.addEventListener('show-dialog',function(e){var d=e.detail&&e.detail.dialogTag||'';
     if(d==='notification-manager')kindly(e.detail.dialogParams);
-    if(/edit|config|settings|search|quick-bar|voice|assist/i.test(d)){e.stopImmediatePropagation();}},true);
+    if(/edit|config|settings|search|quick-bar|voice|assist|startup/i.test(d)){e.stopImmediatePropagation();}},true);
   document.addEventListener('keydown',function(e){if(e.key==='e'||e.key==='c'||e.key==='a'||e.key==='m')e.stopImmediatePropagation();},true);
 })();</script>
 """
@@ -256,6 +260,7 @@ SOON_TEXT = (
 )
 SOON_SHORT = "A few improvements are going in. Back in just a moment!"
 THANKS = "All set. Thanks for your patience!"
+WAKING = "Just waking up. A few parts may take a moment to appear."
 
 
 def glass_script(show_header: bool = False, sidebar: bool = False, public_path: str = "") -> str:
@@ -269,6 +274,7 @@ def glass_script(show_header: bool = False, sidebar: bool = False, public_path: 
         "__SOON_TEXT__": SOON_TEXT,
         "__SOON_SHORT__": SOON_SHORT,
         "__THANKS__": THANKS,
+        "__WAKING__": WAKING,
     }.items():
         page = page.replace(name, json.dumps(value))
     return page

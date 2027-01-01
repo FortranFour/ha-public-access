@@ -301,6 +301,7 @@ QUIET_TYPES: dict[str, Any] = {
     # Which integrations are still starting, for the frontend's "starting up"
     # note. A visitor is told nothing; the request is simply taken.
     "subscribe_bootstrap_integrations": None,
+    "subscribe_bootstrap_progress": None,
 }
 
 _connections = 0

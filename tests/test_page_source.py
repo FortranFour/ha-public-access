@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import shutil
 import subprocess
@@ -107,5 +108,31 @@ def test_nothing_reads_like_a_fault():
 
 def test_the_message_while_the_server_is_away():
     page = core.assemble_page(INDEX, "elm", app=("Elm", "Elm"))
-    for text in (core.SOON_TITLE, core.SOON_TEXT, core.SOON_SHORT, core.THANKS, '"/elm"+\'/healthz\''):
+    for text in (core.SOON_TITLE, core.SOON_TEXT, core.SOON_SHORT, core.THANKS, core.WAKING, '"/elm"+\'/healthz\''):
         assert text in page, text
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_the_note_while_parts_are_starting_goes_by_itself(tmp_path):
+    """Run on what the frontend sends: no names, nothing to open, and an end."""
+    glass = core.glass_script(public_path="elm")
+    kindly = re.search(r"  var paused=false;\n  function kindly\(p\)\{.*?\n  \}\n", glass, re.S).group(0)
+    run = tmp_path / "run.js"
+    run.write_text(
+        kindly + """
+        var starting={id:'server-startup',message:{translationKey:'ui.startup_progress.starting'},
+          supportingText:{translationKey:'ui.startup_progress.starting_secondary'},duration:-1,dismissable:true,
+          action:{text:{translationKey:'ui.startup_progress.details'},action:function(){}}};
+        var lost={message:'Connection lost. Reconnecting',duration:-1,dismissable:false};
+        var other={message:'Copied',duration:3000,action:{text:'x'}};
+        [lost,starting,other].forEach(kindly);
+        console.log(JSON.stringify([lost,starting,other]));""",
+        encoding="utf-8",
+    )
+    done = subprocess.run(["node", str(run)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    lost, starting, other = json.loads(done.stdout)
+    assert lost["message"] == core.SOON_SHORT and lost["duration"] == -1
+    assert starting["message"] == core.WAKING and 0 < starting["duration"] <= 10000
+    assert "action" not in starting and "supportingText" not in starting
+    assert other == {"message": "Copied", "duration": 3000, "action": {"text": "x"}}

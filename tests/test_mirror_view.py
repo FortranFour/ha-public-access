@@ -792,9 +792,10 @@ def test_an_edit_reaches_the_visitor_under_the_public_address_only():
     assert event("dashboard-private") is None
 
 
-def test_the_startup_note_is_taken_quietly():
+@pytest.mark.parametrize("kind", ["subscribe_bootstrap_integrations", "subscribe_bootstrap_progress"])
+def test_the_startup_note_is_taken_quietly(kind):
     session, wire = _session(_access())
-    session.handle({"id": 4, "type": "subscribe_bootstrap_integrations"})
+    session.handle({"id": 4, "type": kind})
     assert not wire.forwarded and wire.answers == [{"id": 4, "type": "result", "success": True, "result": None}]
     session.handle({"id": 5, "type": "unsubscribe_events", "subscription": 4})
     assert not wire.forwarded, "and so is cancelling it"
