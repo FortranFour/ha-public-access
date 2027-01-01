@@ -244,6 +244,16 @@ GLASS_SCRIPT = r"""
     fetch(__BASE__+'/healthz',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
       if(!j||j.status!=='ok')away=true;else if(away||Date.now()-since>60000)location.reload();},function(){away=true;});
   },300);
+  // A page handed out while the server was still starting lacks the cards that
+  // were not in place yet, and would go without them for as long as it is
+  // open. It is opened again, once, when all of them are there; the page that
+  // comes then is a whole one and does not ask. Not every visitor's at once.
+  if(__STARTING__){var tries=0,whole=setInterval(function(){
+    if(++tries>200){clearInterval(whole);return;}
+    fetch(__BASE__+'/healthz',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+      if(!j||j.status!=='ok'||j.starting!==false||!whole)return;
+      clearInterval(whole);whole=0;setTimeout(function(){location.reload();},Math.random()*2000);},function(){});
+  },3000);}
   window.addEventListener('show-dialog',function(e){var d=e.detail&&e.detail.dialogTag||'';
     if(d==='notification-manager')kindly(e.detail.dialogParams);
     if(/edit|config|settings|search|quick-bar|voice|assist|startup/i.test(d)){e.stopImmediatePropagation();}},true);
@@ -263,12 +273,14 @@ THANKS = "All set. Thanks for your patience!"
 WAKING = "Just waking up. A few parts may take a moment to appear."
 
 
-def glass_script(show_header: bool = False, sidebar: bool = False, public_path: str = "") -> str:
-    """The cosmetic layer, with or without the tab bar and the sidebar."""
+def glass_script(show_header: bool = False, sidebar: bool = False, public_path: str = "", starting: bool = False) -> str:
+    """The cosmetic layer, with or without the tab bar and the sidebar.
+    ``starting`` says the server had not finished starting when it was asked."""
     page = GLASS_SCRIPT
     for name, value in {
         "__SHOW_HEADER__": show_header,
         "__SIDEBAR__": sidebar,
+        "__STARTING__": starting,
         "__BASE__": f"/{public_path}",
         "__SOON_TITLE__": SOON_TITLE,
         "__SOON_TEXT__": SOON_TEXT,
@@ -411,6 +423,7 @@ def assemble_page(
     paths: list[str] | None = None,
     app: tuple[str, str] | None = None,
     icons: str = "",
+    starting: bool = False,
 ) -> str:
     """Home Assistant's own index page with the scripts put in place.
     ``app`` is the link's name and short name on a Home Screen, ``icons`` the
@@ -419,7 +432,7 @@ def assemble_page(
     one brings the sidebar."""
     sidebar = len(paths or []) > 1
     early = head_script(public_path, paths, sidebar, app[0] if app else None) + loading_style(loading_background)
-    glass = glass_script(show_header, sidebar, public_path)
+    glass = glass_script(show_header, sidebar, public_path, starting)
     if app:
         index_html = own_loading_screen(own_app(index_html, public_path, *app, icons), public_path, icons)
     head = index_html.find("<head>")

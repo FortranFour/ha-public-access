@@ -1259,6 +1259,7 @@ async def async_render_page(
     paths: list[str] | None = None,
     app: tuple[str, str] | None = None,
     addon_wanted: Callable[[Any], bool] | None = None,
+    starting: bool = False,
 ) -> str | None:
     """Home Assistant's own index page, with the page scripts put in place."""
     from homeassistant.components import frontend
@@ -1287,5 +1288,6 @@ async def async_render_page(
         extra_js_es5=hass.data[frontend.DATA_EXTRA_JS_URL_ES5].urls,
     )
     return core.assemble_page(
-        html, public_path, loading_background, show_header, paths, app, assets.icon_version(public_path)
+        html, public_path, loading_background, show_header, paths, app, assets.icon_version(public_path),
+        starting=starting,
     )

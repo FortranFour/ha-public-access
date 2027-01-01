@@ -28,7 +28,7 @@ from typing import Any
 from aiohttp import WSMsgType, web
 
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 
 from . import assets, data as ha_data, guard
 from .const import (
@@ -399,7 +399,10 @@ class PublicDashboardView(HomeAssistantView):
 
         options = self._options
         if route == "healthz":
-            return self._json({"status": "ok", "path": self.public_path, "mode": "mirror"})
+            return self._json({
+                "status": "ok", "path": self.public_path, "mode": "mirror",
+                "starting": self.hass.state is not CoreState.running,
+            })
         if route == "app.webmanifest":
             response = web.Response(
                 text=json_dumps(
@@ -440,6 +443,9 @@ class PublicDashboardView(HomeAssistantView):
             return response
         if route.startswith("api/"):
             return await self._serve_media(request, route)
+        # Asked before the add-ons are looked up, never after: a page that misses
+        # one must know that it might.
+        starting = self.hass.state is not CoreState.running
         await self._coordinator.async_addons()
         html = await mirror.async_render_page(
             self.hass,
@@ -449,6 +455,7 @@ class PublicDashboardView(HomeAssistantView):
             [p.path for p in self._coordinator.panels],
             self._coordinator.app_names,
             self._coordinator.addon_wanted,
+            starting,
         )
         if html is None:
             # Defensive: the frontend glue ships with the integration.

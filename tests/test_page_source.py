@@ -136,3 +136,31 @@ def test_the_note_while_parts_are_starting_goes_by_itself(tmp_path):
     assert starting["message"] == core.WAKING and 0 < starting["duration"] <= 10000
     assert "action" not in starting and "supportingText" not in starting
     assert other == {"message": "Copied", "duration": 3000, "action": {"text": "x"}}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+@pytest.mark.parametrize(("starting", "reloads"), [(True, 1), (False, 0)])
+def test_a_page_handed_out_too_early_opens_once_more(tmp_path, starting, reloads):
+    """It waits for the server to have started, and a whole page never asks."""
+    glass = core.glass_script(public_path="elm", starting=starting)
+    part = re.search(r"  if\((?:true|false)\)\{var tries=0.*?\n  \},3000\);\}\n", glass, re.S).group(0)
+    run = tmp_path / "run.js"
+    run.write_text(
+        """var n=0,asked=[],ticks=[];
+        var location={reload:function(){n++;}};
+        global.setInterval=function(f){ticks.push(f);return ticks.length;};global.clearInterval=function(){ticks=[];};
+        global.setTimeout=function(f){f();};
+        var answers=[null,{status:'ok',starting:true},{status:'ok'},{status:'ok',starting:false},{status:'ok',starting:false}];
+        global.fetch=function(u){asked.push(u);var a=answers.shift();
+          return a?Promise.resolve({ok:true,json:function(){return a;}}):Promise.reject(new Error('away'));};
+        """ + part + """
+        (async function(){for(var i=0;i<5;i++){ticks.slice().forEach(function(f){f();});await new Promise(setImmediate);
+          if(i===2&&n)throw new Error('too early');}
+          console.log(JSON.stringify([n,asked]));})();""",
+        encoding="utf-8",
+    )
+    done = subprocess.run(["node", str(run)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    n, asked = json.loads(done.stdout)
+    assert n == reloads
+    assert asked == (["/elm/healthz"] * 4 if starting else [])
